@@ -1,0 +1,706 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useLiveQuery } from "dexie-react-hooks";
+import {
+  ArrowLeft, Plus, Trash2, Wallet, Banknote, ShoppingCart, Handshake, Target,
+  StickyNote, TrendingUp, TrendingDown, PiggyBank, Percent, ArrowUpCircle,
+  ArrowDownCircle, Smartphone, Landmark, CircleDollarSign, Layers, Rocket,
+  CalendarDays, User, FileText, Check, X, Tag, Hash, Clock, ChevronLeft, ChevronRight,
+} from "lucide-react";
+import { getMonthBundle, bundleToMonth } from "@/lib/repo";
+import * as repo from "@/lib/repo";
+import { monthTotals } from "@/lib/calc";
+import { periodLabel } from "@/lib/utils";
+import { useCurrency } from "@/hooks/use-currency";
+import { Card, CardContent } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { EditableText, EditableAmount } from "@/components/editable";
+
+const VALID_TABS = ["accounts", "income", "expenses", "debt", "goals", "notes"];
+const VALID_FILTERS = ["all", "impulse", "regular"] as const;
+type ExpenseFilter = typeof VALID_FILTERS[number];
+
+export function MonthDetail({ period }: { period: string }) {
+  const { formatMain } = useCurrency();
+  const router = useRouter();
+  const bundle = useLiveQuery(() => getMonthBundle(period), [period], undefined);
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const defaultTab = tabParam && VALID_TABS.includes(tabParam) ? tabParam : "expenses";
+  const filterParam = searchParams.get("filter");
+  const defaultFilter: ExpenseFilter = filterParam && (VALID_FILTERS as readonly string[]).includes(filterParam) ? filterParam as ExpenseFilter : "all";
+  const [activeTab, setActiveTab] = React.useState(defaultTab);
+  const [expenseFilter, setExpenseFilter] = React.useState<ExpenseFilter>(defaultFilter);
+  const [addDialogOpen, setAddDialogOpen] = React.useState(searchParams.get("add") === "true");
+  const addBtnRef = React.useRef<HTMLButtonElement>(null);
+  const tabsListRef = React.useRef<HTMLDivElement>(null);
+  const [dialogOrigin, setDialogOrigin] = React.useState<string | undefined>();
+  const [showLeftArrow, setShowLeftArrow] = React.useState(false);
+  const [showRightArrow, setShowRightArrow] = React.useState(false);
+
+  // Monitor tab list scrolling to toggle navigation arrows dynamically
+  React.useEffect(() => {
+    const container = tabsListRef.current;
+    if (!container) return;
+
+    const handleScroll = () => {
+      const { scrollLeft, scrollWidth, clientWidth } = container;
+      // Allow a 2px tolerance for fractional zoom scaling
+      setShowLeftArrow(scrollLeft > 2);
+      setShowRightArrow(scrollLeft < scrollWidth - clientWidth - 2);
+    };
+
+    container.addEventListener("scroll", handleScroll);
+    
+    // Check initial layout and adapt on window resizing
+    const resizeObserver = new ResizeObserver(() => handleScroll());
+    resizeObserver.observe(container);
+
+    // Initial check
+    handleScroll();
+
+    return () => {
+      container.removeEventListener("scroll", handleScroll);
+      resizeObserver.disconnect();
+    };
+  }, [bundle]);
+
+  // Calculate prev/next periods mathematically (standard 12-month calendar cycle)
+  const getPrevPeriod = (p: string) => {
+    const yy = Number(p.slice(0, 2));
+    const mm = Number(p.slice(2, 4));
+    let prevY = yy;
+    let prevM = mm - 1;
+    if (prevM === 0) {
+      prevM = 12;
+      prevY = yy - 1;
+    }
+    return `${String(prevY).padStart(2, "0")}${String(prevM).padStart(2, "0")}`;
+  };
+
+  const getNextPeriod = (p: string) => {
+    const yy = Number(p.slice(0, 2));
+    const mm = Number(p.slice(2, 4));
+    let nextY = yy;
+    let nextM = mm + 1;
+    if (nextM === 13) {
+      nextM = 1;
+      nextY = yy + 1;
+    }
+    return `${String(nextY).padStart(2, "0")}${String(nextM).padStart(2, "0")}`;
+  };
+
+  const prevPeriod = getPrevPeriod(period);
+  const nextPeriod = getNextPeriod(period);
+
+  // Keyboard navigation for moving between months with ArrowLeft / ArrowRight
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const active = document.activeElement;
+      if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.getAttribute("contenteditable") === "true")) {
+        return;
+      }
+      if (e.key === "ArrowLeft") {
+        router.push(`/months/${prevPeriod}`);
+      } else if (e.key === "ArrowRight") {
+        router.push(`/months/${nextPeriod}`);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [prevPeriod, nextPeriod, router]);
+
+  // Adjust dialog transition-origin on mount if it should start open (?add=true)
+  React.useEffect(() => {
+    if (searchParams.get("add") === "true") {
+      const timer = setTimeout(() => {
+        if (addBtnRef.current) {
+          const rect = addBtnRef.current.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+          const ox = cx - vw / 2;
+          const oy = cy - vh / 2;
+          setDialogOrigin(`calc(50% + ${Math.round(ox)}px) calc(50% + ${Math.round(oy)}px)`);
+        }
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [searchParams]);
+
+  // Handle local button click to calculate transform-origin and show dialog
+  function openAddDialog() {
+    if (addBtnRef.current) {
+      const rect = addBtnRef.current.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const ox = cx - vw / 2;
+      const oy = cy - vh / 2;
+      setDialogOrigin(`calc(50% + ${Math.round(ox)}px) calc(50% + ${Math.round(oy)}px)`);
+    }
+    setAddDialogOpen(true);
+  }
+
+  if (bundle === undefined) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+
+  if (bundle === null) {
+    const label = periodLabel(period);
+    const yy = Number(period.slice(0, 2));
+    const mm = Number(period.slice(2, 4));
+    const year = 2000 + yy;
+
+    return (
+      <div className="mx-auto max-w-3xl space-y-8 p-4 md:p-6">
+        <div className="relative flex items-center justify-center py-2">
+          <Button asChild variant="ghost" size="icon" className="absolute left-0">
+            <Link href="/"><ArrowLeft className="h-4 w-4" /></Link>
+          </Button>
+          <div className="flex items-center gap-1">
+            <Button asChild variant="ghost" size="icon">
+              <Link href={`/months/${prevPeriod}`} title="Previous Month">
+                <ChevronLeft className="h-4 w-4" />
+              </Link>
+            </Button>
+            <h1 className="text-xl font-bold tracking-tight px-1">{label}</h1>
+            <Button asChild variant="ghost" size="icon">
+              <Link href={`/months/${nextPeriod}`} title="Next Month">
+                <ChevronRight className="h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+
+        <div className="mx-auto max-w-md rounded-xl border border-dashed border-muted-foreground/30 bg-card p-8 text-center space-y-4 shadow-sm">
+          <div className="text-4xl">📅</div>
+          <h2 className="text-xl font-bold">{label} has not been created yet</h2>
+          <p className="text-sm text-muted-foreground">
+            Would you like to start planning for {label}?
+          </p>
+          <div className="flex justify-center gap-3">
+            <Button variant="outline" asChild>
+              <Link href="/">Back to dashboard</Link>
+            </Button>
+            <Button onClick={async () => {
+              try {
+                await repo.createMonth(year, mm);
+              } catch (err) {
+                const { toast } = await import("sonner");
+                toast.error("Could not create month", {
+                  description: String(err instanceof Error ? err.message : err),
+                });
+              }
+            }}>
+              Create month
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const { month } = bundle;
+  const t = monthTotals(bundleToMonth(bundle));
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5 p-4 md:p-6">
+      <div className="relative flex items-center justify-center py-2">
+        <Button asChild variant="ghost" size="icon" className="absolute left-0">
+          <Link href="/"><ArrowLeft className="h-4 w-4" /></Link>
+        </Button>
+        <div className="flex items-center gap-1">
+          <Button asChild variant="ghost" size="icon">
+            <Link href={`/months/${prevPeriod}`} title="Previous Month">
+              <ChevronLeft className="h-4 w-4" />
+            </Link>
+          </Button>
+          <h1 className="text-xl font-bold tracking-tight px-1">{month.label}</h1>
+          <Button asChild variant="ghost" size="icon">
+            <Link href={`/months/${nextPeriod}`} title="Next Month">
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      {/* Summary strip */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Stat label="Income" value={formatMain(t.income)} tone="positive" icon={<TrendingUp className="h-3.5 w-3.5" />} />
+        <Stat label="Expenses" value={formatMain(t.expenses)} tone="warning" icon={<TrendingDown className="h-3.5 w-3.5" />} />
+        <Stat label="Net" value={formatMain(t.net)} tone={t.net >= 0 ? "positive" : "negative"} icon={<PiggyBank className="h-3.5 w-3.5" />} />
+        <Stat label="Rate" value={`${t.savingsRate}%`} icon={<Percent className="h-3.5 w-3.5" />} />
+      </div>
+
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <div className="relative flex items-center w-full">
+          {showLeftArrow && (
+            <div className="absolute left-1 z-10 flex h-8 w-10 items-center justify-center rounded-md bg-background border shadow-sm pointer-events-none animate-pulse">
+              <ChevronLeft className="h-5 w-5 text-foreground stroke-[2.5]" />
+            </div>
+          )}
+          <TabsList ref={tabsListRef} className="flex w-full justify-start overflow-x-auto scrollbar-none flex-nowrap h-10 p-1 bg-muted rounded-lg gap-1 pr-8 pl-1">
+            <TabsTrigger value="accounts" className="gap-1.5 shrink-0"><Wallet className="h-3.5 w-3.5" /> Accounts</TabsTrigger>
+            <TabsTrigger value="income" className="gap-1.5 shrink-0"><Banknote className="h-3.5 w-3.5" /> Income</TabsTrigger>
+            <TabsTrigger value="expenses" className="gap-1.5 shrink-0"><ShoppingCart className="h-3.5 w-3.5" /> Expenses</TabsTrigger>
+            <TabsTrigger value="debt" className="gap-1.5 shrink-0"><Handshake className="h-3.5 w-3.5" /> Debt</TabsTrigger>
+            <TabsTrigger value="goals" className="gap-1.5 shrink-0"><Target className="h-3.5 w-3.5" /> Goals</TabsTrigger>
+            <TabsTrigger value="notes" className="gap-1.5 shrink-0"><StickyNote className="h-3.5 w-3.5" /> Notes</TabsTrigger>
+          </TabsList>
+          {showRightArrow && (
+            <div className="absolute right-1 z-10 flex h-8 w-10 items-center justify-center rounded-md bg-background border shadow-sm pointer-events-none animate-pulse">
+              <ChevronRight className="h-5 w-5 text-foreground stroke-[2.5]" />
+            </div>
+          )}
+        </div>
+
+        {/* Big Add button — opens dialog */}
+        {activeTab !== "notes" && (
+          <button
+            ref={addBtnRef}
+            onClick={openAddDialog}
+            className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary/30 bg-primary/5 py-3 text-sm font-semibold text-primary transition-colors hover:border-primary/50 hover:bg-primary/10"
+          >
+            <Plus className="h-4 w-4" />
+            Add {activeTab === "accounts" ? "account" : activeTab === "income" ? "income" : activeTab === "expenses" ? "expense" : activeTab === "debt" ? "debt/credit" : "goal"}
+          </button>
+        )}
+
+        {/* Compute current active envelope categories */}
+        {(() => {
+          const envs = bundle.expenses
+            .filter(x => x.category && x.budgeted && x.budgeted > 0)
+            .map(x => x.category);
+          const uniqueEnvs = Array.from(new Set(envs));
+
+          return (
+            <AddEntryDialog
+              open={addDialogOpen}
+              onOpenChange={setAddDialogOpen}
+              tab={activeTab}
+              monthId={month.id}
+              origin={dialogOrigin}
+              envelopes={uniqueEnvs}
+            />
+          );
+        })()}
+
+        {/* ---------- Accounts ---------- */}
+        <TabsContent value="accounts">
+          <SectionCard>
+            {bundle.accounts.map((a) => (
+              <Row key={a.id} onDelete={() => repo.deleteAccount(a.id)}>
+                <EditableText className="flex-1" value={a.name} placeholder="Account" onCommit={(v) => repo.updateAccount(a.id, { name: v })} />
+                {a.kind === "dps" && a.monthlyDeposit != null ? (
+                  <Badge variant="secondary" className="shrink-0">{formatMain(a.monthlyDeposit)}/mo</Badge>
+                ) : null}
+                <EditableAmount className="w-28" value={a.balance} onCommit={(n) => repo.updateAccount(a.id, { balance: n })} />
+              </Row>
+            ))}
+
+            <Footer label="Total balance" value={formatMain(t.balance)} />
+          </SectionCard>
+        </TabsContent>
+
+        {/* ---------- Income ---------- */}
+        <TabsContent value="income">
+          <SectionCard>
+            {bundle.incomes.map((x) => (
+              <Row key={x.id} onDelete={() => repo.deleteIncome(x.id)}>
+                <input
+                  type="date"
+                  value={x.date ?? ""}
+                  onChange={(e) => repo.updateIncome(x.id, { date: e.target.value || null })}
+                  className="w-[110px] shrink-0 rounded-md border bg-background px-1.5 py-1 text-xs text-muted-foreground"
+                  title="Date"
+                />
+                <EditableText className="flex-1" value={x.source} placeholder="Source" onCommit={(v) => repo.updateIncome(x.id, { source: v })} />
+                {x.via ? (
+                  <Badge variant="secondary" className="shrink-0 text-[10px]">{x.via}</Badge>
+                ) : null}
+                <EditableText className="flex-1 text-muted-foreground" value={x.notes} placeholder="Notes" onCommit={(v) => repo.updateIncome(x.id, { notes: v })} />
+                <EditableAmount className="w-28" value={x.received} onCommit={(n) => repo.updateIncome(x.id, { received: n })} />
+              </Row>
+            ))}
+
+            <Footer label="Total income" value={formatMain(t.income)} />
+          </SectionCard>
+        </TabsContent>
+
+        {/* ---------- Expenses ---------- */}
+        <TabsContent value="expenses">
+          {/* Filter buttons */}
+          <div className="mb-2 flex gap-1.5">
+            {(["all", "impulse", "regular"] as const).map((f) => (
+              <button
+                key={f}
+                onClick={() => setExpenseFilter(f)}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  expenseFilter === f
+                    ? f === "impulse"
+                      ? "bg-destructive text-destructive-foreground"
+                      : "bg-primary text-primary-foreground"
+                    : "bg-muted text-muted-foreground hover:bg-accent"
+                }`}
+              >
+                {f === "all" ? <><Layers className="h-3 w-3" /> All</> : f === "impulse" ? <>🔴 Impulse</> : <><ShoppingCart className="h-3 w-3" /> Regular</>}
+              </button>
+            ))}
+          </div>
+          <SectionCard>
+            {bundle.expenses
+              .filter((x) => expenseFilter === "all" ? true : expenseFilter === "impulse" ? x.isImpulse : !x.isImpulse)
+              .map((x) => (
+              <Row key={x.id} onDelete={() => repo.deleteExpense(x.id)}>
+                <input
+                  type="date"
+                  value={x.date ?? ""}
+                  onChange={(e) => repo.updateExpense(x.id, { date: e.target.value || null })}
+                  className="w-[110px] shrink-0 rounded-md border bg-background px-1.5 py-1 text-xs text-muted-foreground"
+                  title="Date"
+                />
+                <button
+                  onClick={() => repo.updateExpense(x.id, { isImpulse: !x.isImpulse })}
+                  title="Toggle impulse 🔴"
+                  className={`shrink-0 text-base transition-opacity ${x.isImpulse ? "opacity-100" : "opacity-25 grayscale"}`}
+                >
+                  🔴
+                </button>
+                <EditableText className="flex-1" value={x.category} placeholder="Category" onCommit={(v) => repo.updateExpense(x.id, { category: v })} />
+                <EditableText className="hidden flex-1 text-muted-foreground sm:block" value={x.notes} placeholder="Notes" onCommit={(v) => repo.updateExpense(x.id, { notes: v })} />
+                <EditableAmount className="w-28" value={x.spent} onCommit={(n) => repo.updateExpense(x.id, { spent: n })} />
+              </Row>
+            ))}
+
+            <Footer label="Total expenses" value={formatMain(t.expenses)} sub={t.impulse > 0 ? `incl. ${formatMain(t.impulse)} impulse 🔴` : undefined} />
+          </SectionCard>
+        </TabsContent>
+
+        {/* ---------- Debt ---------- */}
+        <TabsContent value="debt">
+          <SectionCard>
+            {bundle.debts.map((d) => (
+              <Row key={d.id} onDelete={() => repo.deleteDebt(d.id)}>
+                <input
+                  type="date"
+                  value={d.date ?? ""}
+                  onChange={(e) => repo.updateDebt(d.id, { date: e.target.value || null })}
+                  className="w-[110px] shrink-0 rounded-md border bg-background px-1.5 py-1 text-xs text-muted-foreground"
+                  title="Date"
+                />
+                <input
+                  type="checkbox"
+                  checked={d.checked}
+                  onChange={(e) => repo.updateDebt(d.id, { checked: e.target.checked })}
+                  className="h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
+                  title="Settled?"
+                />
+                <EditableText className="flex-1" value={d.person} placeholder="Person" onCommit={(v) => repo.updateDebt(d.id, { person: v })} />
+                <select
+                  value={d.kind}
+                  onChange={(e) => repo.updateDebt(d.id, { kind: e.target.value as "C" | "D" })}
+                  className="shrink-0 rounded-md border bg-background px-1.5 py-1 text-xs"
+                  title="D = they owe me, C = I owe"
+                >
+                  <option value="D">D</option>
+                  <option value="C">C</option>
+                </select>
+                <EditableText className="hidden flex-1 text-muted-foreground sm:block" value={d.description} placeholder="For" onCommit={(v) => repo.updateDebt(d.id, { description: v })} />
+                <EditableAmount className="w-24" value={d.amount} onCommit={(n) => repo.updateDebt(d.id, { amount: n })} />
+              </Row>
+            ))}
+
+          </SectionCard>
+        </TabsContent>
+
+        {/* ---------- Goals ---------- */}
+        <TabsContent value="goals">
+          <SectionCard>
+            {bundle.goals.map((g) => (
+              <Row key={g.id} onDelete={() => repo.deleteGoal(g.id)}>
+                <input
+                  type="checkbox"
+                  checked={g.checked}
+                  onChange={(e) => repo.updateGoal(g.id, { checked: e.target.checked })}
+                  className="h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
+                />
+                <EditableText className="flex-1" value={g.goal} placeholder="Goal" onCommit={(v) => repo.updateGoal(g.id, { goal: v })} />
+                <EditableText className="w-24 text-muted-foreground" value={g.deadline} placeholder="Deadline" onCommit={(v) => repo.updateGoal(g.id, { deadline: v })} />
+                <EditableAmount className="w-24" value={g.target} onCommit={(n) => repo.updateGoal(g.id, { target: n })} />
+              </Row>
+            ))}
+
+          </SectionCard>
+        </TabsContent>
+
+        {/* ---------- Notes ---------- */}
+        <TabsContent value="notes">
+          <Card>
+            <CardContent className="p-4">
+              <textarea
+                defaultValue={month.reflections.join("\n")}
+                placeholder="One reflection per line…"
+                rows={6}
+                onBlur={(e) => repo.updateReflections(month.id, e.target.value.split("\n").map((s) => s.trim()).filter(Boolean))}
+                className="w-full resize-y rounded-md border bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+              />
+              <p className="mt-2 text-xs text-muted-foreground">Saved when you click away.</p>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+/* ---------- small building blocks ---------- */
+
+function Stat({ label, value, tone = "default", icon }: { label: string; value: string; tone?: "default" | "positive" | "negative" | "warning"; icon?: React.ReactNode }) {
+  const c = { default: "", positive: "text-[hsl(var(--success))]", negative: "text-destructive", warning: "text-[hsl(var(--warning))]" }[tone];
+  return (
+    <Card>
+      <CardContent className="p-3">
+        <div className="flex items-center gap-1 text-[11px] uppercase tracking-wide text-muted-foreground">
+          {icon}
+          {label}
+        </div>
+        <div className={`text-lg font-bold tabular-nums ${c}`}>{value}</div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SectionCard({ children }: { children: React.ReactNode }) {
+  return <Card><CardContent className="divide-y p-2">{children}</CardContent></Card>;
+}
+
+function Row({ children, onDelete }: { children: React.ReactNode; onDelete: () => void }) {
+  return (
+    <div className="flex items-center gap-1.5 py-1">
+      {children}
+      <button onClick={onDelete} className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-60 hover:bg-destructive/10 hover:text-destructive hover:opacity-100" title="Delete">
+        <Trash2 className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+function AddRow({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="flex w-full items-center gap-2 px-2 py-2.5 text-sm font-medium text-primary hover:bg-accent/50">
+      <Plus className="h-4 w-4" /> {label}
+    </button>
+  );
+}
+
+function Footer({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="flex items-center justify-between px-2 py-2.5">
+      <div>
+        <span className="text-sm font-semibold">{label}</span>
+        {sub ? <span className="ml-2 text-xs text-muted-foreground">{sub}</span> : null}
+      </div>
+      <span className="text-base font-bold tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+/* ---------- Add Entry Dialog ---------- */
+
+interface AddEntryDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  tab: string;
+  monthId: string;
+  origin?: string;
+  envelopes?: string[];
+}
+
+function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }: AddEntryDialogProps) {
+  const [name, setName] = React.useState("");
+  const [amount, setAmount] = React.useState("");
+  const [date, setDate] = React.useState("");
+  const [notes, setNotes] = React.useState("");
+  const [isImpulse, setIsImpulse] = React.useState(false);
+  const [debtKind, setDebtKind] = React.useState<"C" | "D">("D");
+  const [via, setVia] = React.useState("");
+
+  function reset() {
+    setName(""); setAmount(""); setDate(""); setNotes(""); setIsImpulse(false); setDebtKind("D"); setVia("");
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const amt = parseFloat(amount) || 0;
+    const d = date || null;
+
+    const targetMonthId = d ? await repo.getOrCreateMonthIdForDate(d, monthId) : monthId;
+
+    if (tab === "accounts") {
+      await repo.addAccount(targetMonthId, { name, balance: amt, notes });
+    } else if (tab === "income") {
+      await repo.addIncome(targetMonthId, { source: name, received: amt, date: d, notes, via });
+    } else if (tab === "expenses") {
+      await repo.addExpense(targetMonthId, { category: name, spent: amt, date: d, notes, isImpulse });
+    } else if (tab === "debt") {
+      await repo.addDebt(targetMonthId, { person: name, amount: amt, date: d, description: notes, kind: debtKind });
+    } else if (tab === "goals") {
+      await repo.addGoal(targetMonthId, { goal: name, target: amt, deadline: notes });
+    }
+
+    reset();
+    onOpenChange(false);
+  }
+
+  const titleIcon = { accounts: <Wallet className="h-5 w-5" />, income: <Banknote className="h-5 w-5" />, expenses: <ShoppingCart className="h-5 w-5" />, debt: <Handshake className="h-5 w-5" />, goals: <Target className="h-5 w-5" /> }[tab];
+  const title = tab === "accounts" ? "Add Account" : tab === "income" ? "Add Income" : tab === "expenses" ? "Add Expense" : tab === "debt" ? "Add Debt/Credit" : "Add Goal";
+  const nameIcon = { accounts: <Wallet className="h-3.5 w-3.5" />, income: <Tag className="h-3.5 w-3.5" />, expenses: <Tag className="h-3.5 w-3.5" />, debt: <User className="h-3.5 w-3.5" />, goals: <Target className="h-3.5 w-3.5" /> }[tab];
+  const nameLabel = tab === "accounts" ? "Account name" : tab === "income" ? "Source" : tab === "expenses" ? "Category" : tab === "debt" ? "Person" : "Goal";
+  const amountLabel = tab === "accounts" ? "Balance" : tab === "goals" ? "Target amount" : "Amount";
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!v) reset(); onOpenChange(v); }}>
+      <DialogContent className="sm:max-w-md" style={origin ? { transformOrigin: origin } : undefined}>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">{titleIcon} {title}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Name / label field */}
+          <div className="space-y-1.5">
+            <Label htmlFor="entry-name" className="inline-flex items-center gap-1.5">{nameIcon} {nameLabel}</Label>
+            {tab === "expenses" && envelopes && envelopes.length > 0 ? (
+              <div className="space-y-2">
+                <select
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  <option value="">-- Select Envelope Category --</option>
+                  {envelopes.map(env => (
+                    <option key={env} value={env}>{env}</option>
+                  ))}
+                  <option value="custom">-- Custom Category (Type Below) --</option>
+                </select>
+                {(name === "custom" || (name && !envelopes.includes(name))) && (
+                  <Input 
+                    id="entry-name" 
+                    value={name === "custom" ? "" : name} 
+                    onChange={(e) => setName(e.target.value)} 
+                    placeholder="Type custom category name..." 
+                    autoFocus 
+                  />
+                )}
+              </div>
+            ) : (
+              <Input id="entry-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={nameLabel} autoFocus />
+            )}
+          </div>
+
+          {/* Amount */}
+          <div className="space-y-1.5">
+            <Label htmlFor="entry-amount" className="inline-flex items-center gap-1.5"><Hash className="h-3.5 w-3.5" /> {amountLabel}</Label>
+            <Input id="entry-amount" type="number" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" />
+          </div>
+
+          {/* Date — for income, expenses, debt */}
+          {(tab === "income" || tab === "expenses" || tab === "debt") && (
+            <div className="space-y-1.5">
+              <Label htmlFor="entry-date" className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" /> Date</Label>
+              <Input id="entry-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </div>
+          )}
+
+          {/* Via — income only */}
+          {tab === "income" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="entry-via">Via</Label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { id: "bKash", icon: <Smartphone className="h-3 w-3" /> },
+                  { id: "Nagad", icon: <Smartphone className="h-3 w-3" /> },
+                  { id: "Cash", icon: <CircleDollarSign className="h-3 w-3" /> },
+                  { id: "Bank", icon: <Landmark className="h-3 w-3" /> },
+                  { id: "Rocket", icon: <Rocket className="h-3 w-3" /> },
+                  { id: "Other", icon: <Layers className="h-3 w-3" /> },
+                ].map(({ id: method, icon }) => (
+                  <button
+                    key={method}
+                    type="button"
+                    onClick={() => setVia(via === method ? "" : method)}
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                      via === method
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted text-muted-foreground hover:bg-accent"
+                    }`}
+                  >
+                    {icon} {method}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Notes / description */}
+          <div className="space-y-1.5">
+            <Label htmlFor="entry-notes" className="inline-flex items-center gap-1.5">
+              {tab === "goals" ? <Clock className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
+              {tab === "goals" ? "Deadline" : tab === "debt" ? "Description" : "Notes"}
+            </Label>
+            <Input id="entry-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={tab === "goals" ? "e.g. Dec 2026" : "Optional"} />
+          </div>
+
+          {/* Impulse toggle — expenses only */}
+          {tab === "expenses" && (
+            <label className="flex items-center gap-2 cursor-pointer">
+              <button
+                type="button"
+                onClick={() => setIsImpulse(!isImpulse)}
+                className={`text-lg transition-opacity ${isImpulse ? "opacity-100" : "opacity-25 grayscale"}`}
+              >
+                🔴
+              </button>
+              <span className="text-sm">Impulse buy</span>
+            </label>
+          )}
+
+          {/* Debt kind — debt only */}
+          {tab === "debt" && (
+            <div className="space-y-1.5">
+              <Label className="inline-flex items-center gap-1.5"><Handshake className="h-3.5 w-3.5" /> Type</Label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDebtKind("C")}
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border py-2 text-sm font-medium transition-colors ${debtKind === "C" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted"}`}
+                >
+                  <ArrowUpCircle className="h-4 w-4" /> I owe them
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDebtKind("D")}
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border py-2 text-sm font-medium transition-colors ${debtKind === "D" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted"}`}
+                >
+                  <ArrowDownCircle className="h-4 w-4" /> They owe me
+                </button>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => { reset(); onOpenChange(false); }} className="gap-1.5"><X className="h-4 w-4" /> Cancel</Button>
+            <Button type="submit" className="gap-1.5"><Check className="h-4 w-4" /> Add</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

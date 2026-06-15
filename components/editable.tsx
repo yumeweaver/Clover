@@ -1,0 +1,91 @@
+"use client";
+
+import * as React from "react";
+import { cn } from "@/lib/utils";
+import { evalCell } from "@/lib/expr";
+
+/** Inline text field that commits on blur or Enter. Borderless until focused. */
+export function EditableText({
+  value,
+  onCommit,
+  placeholder,
+  className,
+}: {
+  value: string;
+  onCommit: (v: string) => void;
+  placeholder?: string;
+  className?: string;
+}) {
+  const [local, setLocal] = React.useState(value);
+  React.useEffect(() => setLocal(value), [value]);
+
+  const commit = () => {
+    if (local !== value) onCommit(local);
+  };
+
+  return (
+    <input
+      value={local}
+      placeholder={placeholder}
+      onChange={(e) => setLocal(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        if (e.key === "Escape") setLocal(value);
+      }}
+      className={cn(
+        "w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm outline-none transition-colors hover:border-input focus:border-ring focus:bg-background",
+        className,
+      )}
+    />
+  );
+}
+
+/**
+ * Inline amount field. Accepts arithmetic expressions ("30+40+50") and evaluates on commit —
+ * the whole point of the app. Displays the evaluated number; on focus shows it for editing.
+ */
+export function EditableAmount({
+  value,
+  onCommit,
+  placeholder = "0",
+  className,
+}: {
+  value: number;
+  onCommit: (n: number) => void;
+  placeholder?: string;
+  className?: string;
+}) {
+  const [local, setLocal] = React.useState(value === 0 ? "" : String(value));
+  const [focused, setFocused] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!focused) setLocal(value === 0 ? "" : String(value));
+  }, [value, focused]);
+
+  const commit = () => {
+    setFocused(false);
+    const n = evalCell(local);
+    if (n !== value) onCommit(n);
+    setLocal(n === 0 ? "" : String(n));
+  };
+
+  return (
+    <input
+      inputMode="text"
+      value={local}
+      placeholder={placeholder}
+      onFocus={() => setFocused(true)}
+      onChange={(e) => setLocal(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+      }}
+      className={cn(
+        "w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-right text-sm tabular-nums outline-none transition-colors hover:border-input focus:border-ring focus:bg-background",
+        className,
+      )}
+      title="You can type math, e.g. 30+40+50"
+    />
+  );
+}
