@@ -8,7 +8,7 @@ import {
   ArrowLeft, Plus, Trash2, Wallet, Banknote, ShoppingCart, Handshake, Target,
   StickyNote, TrendingUp, TrendingDown, PiggyBank, Percent, ArrowUpCircle,
   ArrowDownCircle, Smartphone, Landmark, CircleDollarSign, Layers, Rocket,
-  CalendarDays, User, FileText, Check, X, Tag, Hash, Clock, ChevronLeft, ChevronRight,
+  CalendarDays, User, FileText, Check, X, Tag, Hash, Clock, ChevronLeft, ChevronRight, ArrowRightLeft,
 } from "lucide-react";
 import { getMonthBundle, bundleToMonth } from "@/lib/repo";
 import * as repo from "@/lib/repo";
@@ -47,7 +47,8 @@ export function MonthDetail({ period }: { period: string }) {
   const [activeTab, setActiveTab] = React.useState(defaultTab);
   const [expenseFilter, setExpenseFilter] = React.useState<ExpenseFilter>(defaultFilter);
   const [expenseViaFilter, setExpenseViaFilter] = React.useState<string | null>(null);
-  const [addDialogOpen, setAddDialogOpen] = React.useState(searchParams.get("add") === "true");
+  const [addDialogOpen, setAddDialogOpen] = React.useState(false);
+  const [transferDialogOpen, setTransferDialogOpen] = React.useState(false);
   const addBtnRef = React.useRef<HTMLButtonElement>(null);
   const tabsListRef = React.useRef<HTMLDivElement>(null);
   const [dialogOrigin, setDialogOrigin] = React.useState<string | undefined>();
@@ -274,14 +275,24 @@ export function MonthDetail({ period }: { period: string }) {
 
         {/* Big Add button — opens dialog */}
         {activeTab !== "notes" && (
-          <button
-            ref={addBtnRef}
-            onClick={openAddDialog}
-            className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary/30 bg-primary/5 py-3 text-sm font-semibold text-primary transition-colors hover:border-primary/50 hover:bg-primary/10"
-          >
-            <Plus className="h-4 w-4" />
-            Add {activeTab === "accounts" ? "account" : activeTab === "income" ? "income" : activeTab === "expenses" ? "expense" : activeTab === "debt" ? "debt/credit" : "goal"}
-          </button>
+          <div className="mt-2 flex gap-2 w-full">
+            <button
+              ref={addBtnRef}
+              onClick={openAddDialog}
+              className="flex flex-1 items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary/30 bg-primary/5 py-3 text-sm font-semibold text-primary transition-colors hover:border-primary/50 hover:bg-primary/10"
+            >
+              <Plus className="h-4 w-4" />
+              Add {activeTab === "accounts" ? "account" : activeTab === "income" ? "income" : activeTab === "expenses" ? "expense" : activeTab === "debt" ? "debt/credit" : "goal"}
+            </button>
+            {activeTab === "accounts" && (
+              <button
+                onClick={() => setTransferDialogOpen(true)}
+                className="flex items-center justify-center gap-2 rounded-lg border-2 border-dashed border-secondary/30 bg-secondary/5 px-6 py-3 text-sm font-semibold text-secondary-foreground transition-colors hover:border-secondary/50 hover:bg-secondary/10"
+              >
+                <ArrowRightLeft className="h-4 w-4" /> Transfer
+              </button>
+            )}
+          </div>
         )}
 
         {/* Compute current active envelope categories */}
@@ -302,6 +313,12 @@ export function MonthDetail({ period }: { period: string }) {
             />
           );
         })()}
+
+        <TransferDialog 
+          open={transferDialogOpen} 
+          onOpenChange={setTransferDialogOpen} 
+          accounts={bundle.accounts} 
+        />
 
         {/* ---------- Accounts ---------- */}
         <TabsContent value="accounts">
@@ -332,7 +349,9 @@ export function MonthDetail({ period }: { period: string }) {
                 />
                 <EditableText className="flex-1" value={x.source} placeholder="Source" onCommit={(v) => repo.updateIncome(x.id, { source: v })} />
                 {x.via ? (
-                  <Badge variant="secondary" className="shrink-0 text-[10px]">{x.via}</Badge>
+                  <Link href={`/methods/${encodeURIComponent(x.via)}`} className="shrink-0">
+                    <Badge variant="secondary" className="text-[10px] hover:bg-secondary/80 transition-colors">{x.via}</Badge>
+                  </Link>
                 ) : null}
                 <EditableText className="flex-1 text-muted-foreground" value={x.notes} placeholder="Notes" onCommit={(v) => repo.updateIncome(x.id, { notes: v })} />
                 <EditableAmount className="w-28" value={x.received} onCommit={(n) => repo.updateIncome(x.id, { received: n })} />
@@ -400,7 +419,9 @@ export function MonthDetail({ period }: { period: string }) {
                 </button>
                 <EditableText className="flex-1" value={x.category} placeholder="Category" onCommit={(v) => repo.updateExpense(x.id, { category: v })} />
                 {x.via ? (
-                  <Badge variant="secondary" className="shrink-0 text-[10px]">{x.via}</Badge>
+                  <Link href={`/methods/${encodeURIComponent(x.via)}`} className="shrink-0">
+                    <Badge variant="secondary" className="text-[10px] hover:bg-secondary/80 transition-colors">{x.via}</Badge>
+                  </Link>
                 ) : null}
                 <EditableText className="hidden flex-1 text-muted-foreground sm:block" value={x.notes} placeholder="Notes" onCommit={(v) => repo.updateExpense(x.id, { notes: v })} />
                 <EditableAmount className="w-28" value={x.spent} onCommit={(n) => repo.updateExpense(x.id, { spent: n })} />
@@ -860,6 +881,82 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
             >
               <Check className="h-4 w-4" /> Add
             </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TransferDialog({
+  open,
+  onOpenChange,
+  accounts,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  accounts: repo.AccountRow[];
+}) {
+  const [fromId, setFromId] = React.useState("");
+  const [toId, setToId] = React.useState("");
+  const [amount, setAmount] = React.useState("");
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!fromId || !toId || fromId === toId) return;
+    const amt = parseFloat(amount);
+    if (isNaN(amt) || amt <= 0) return;
+
+    const fromAcc = accounts.find((a) => a.id === fromId);
+    const toAcc = accounts.find((a) => a.id === toId);
+    if (!fromAcc || !toAcc) return;
+
+    // Deduct from fromAcc
+    await repo.updateAccount(fromId, { balance: (fromAcc.balance || 0) - amt });
+    // Add to toAcc
+    await repo.updateAccount(toId, { balance: (toAcc.balance || 0) + amt });
+
+    setFromId("");
+    setToId("");
+    setAmount("");
+    onOpenChange(false);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2"><ArrowRightLeft className="h-5 w-5" /> Transfer</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label>From Account</Label>
+            <select
+              value={fromId}
+              onChange={(e) => setFromId(e.target.value)}
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
+            >
+              <option value="">-- Select Source --</option>
+              {accounts.map(a => <option key={a.id} value={a.id}>{a.name} ({a.balance})</option>)}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>To Account</Label>
+            <select
+              value={toId}
+              onChange={(e) => setToId(e.target.value)}
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
+            >
+              <option value="">-- Select Destination --</option>
+              {accounts.map(a => <option key={a.id} value={a.id}>{a.name} ({a.balance})</option>)}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Amount</Label>
+            <Input type="number" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" />
+          </div>
+          <DialogFooter>
+            <Button type="submit" disabled={!fromId || !toId || fromId === toId || !amount}>Transfer</Button>
           </DialogFooter>
         </form>
       </DialogContent>

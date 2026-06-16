@@ -42,6 +42,17 @@ export function Dashboard() {
   const { formatMain, formatGoal } = useCurrency();
   const [entryPickerOpen, setEntryPickerOpen] = React.useState(false);
 
+  // Extract unique via methods
+  const methods = React.useMemo(() => {
+    if (!bundles) return [];
+    const viaSet = new Set<string>();
+    bundles.forEach(b => {
+      b.incomes.forEach(i => i.via && viaSet.add(i.via));
+      b.expenses.forEach(e => e.via && viaSet.add(e.via));
+    });
+    return Array.from(viaSet).sort();
+  }, [bundles]);
+
   // Auto-complete onboarding if database is not empty (e.g. data has been synced)
   // Also require userName to be set — prevents re-triggering during a wipe sync
   React.useEffect(() => {
@@ -303,6 +314,22 @@ export function Dashboard() {
           );
         })()}
       </section>
+
+      {/* Methods list */}
+      {methods.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Payment Methods</h2>
+          <div className="flex flex-wrap gap-2">
+            {methods.map(m => (
+              <Link key={m} href={`/methods/${encodeURIComponent(m)}`}>
+                <Badge variant="outline" className="px-3 py-1.5 text-sm hover:bg-accent transition-colors">
+                  <Layers className="h-3.5 w-3.5 mr-1.5 text-primary" /> {m}
+                </Badge>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Month list */}
       <section>
