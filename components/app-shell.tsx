@@ -26,6 +26,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { listMonths } from "@/lib/repo";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { triggerSync } from "@/lib/sync";
+import { getMeta } from "@/lib/db";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, match: (p: string) => p === "/" || p.startsWith("/months") },
@@ -69,6 +70,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const months = useLiveQuery(() => listMonths(), [], undefined);
   const latestMonth = months?.[0] ?? null;
+  const onboardingComplete = useLiveQuery(() => getMeta<boolean>("onboardingComplete", false), [], undefined);
 
   // Hydrate from localStorage only after mount to avoid SSR mismatch
   React.useEffect(() => {
@@ -109,6 +111,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       try { localStorage.setItem(STORAGE_KEY, String(next)); } catch {}
       return next;
     });
+  }
+
+  if (onboardingComplete === false || onboardingComplete === undefined) {
+    return (
+      <div className="relative min-h-dvh flex">
+        {onboardingComplete !== undefined && (
+          <div className="absolute right-4 top-4 z-50 md:hidden">
+            <ThemeToggle className="h-9 w-9 bg-card border shadow-md rounded-full flex items-center justify-center" />
+          </div>
+        )}
+        <main className="flex-1 w-full">{children}</main>
+      </div>
+    );
   }
 
   return (
