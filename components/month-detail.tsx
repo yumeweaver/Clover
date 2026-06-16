@@ -94,6 +94,32 @@ export function MonthDetail({ period }: { period: string }) {
   const [editExpenseIcon, setEditExpenseIcon] = React.useState("🛒");
   const [editExpenseEmojiInput, setEditExpenseEmojiInput] = React.useState("");
 
+  // States for debt settlement
+  const [settleDialogOpen, setSettleDialogOpen] = React.useState(false);
+  const [activeSettleDebt, setActiveSettleDebt] = React.useState<any | null>(null);
+
+  const handleDebtCheckChange = (d: any, checked: boolean) => {
+    if (checked) {
+      setActiveSettleDebt(d);
+      setSettleDialogOpen(true);
+    } else {
+      repo.updateDebt(d.id, { checked: false });
+    }
+  };
+
+  const confirmSettleDebt = async (accountId: string) => {
+    if (!activeSettleDebt) return;
+    const debt = activeSettleDebt;
+    const acc = bundle.accounts.find(a => a.id === accountId);
+    if (acc) {
+      const adjustment = debt.kind === "D" ? (debt.amount || 0) : -(debt.amount || 0);
+      await repo.updateAccount(acc.id, { balance: (acc.balance || 0) + adjustment });
+      await repo.updateDebt(debt.id, { checked: true });
+    }
+    setSettleDialogOpen(false);
+    setActiveSettleDebt(null);
+  };
+
   // Monitor tab list scrolling to toggle navigation arrows dynamically
   React.useEffect(() => {
     const container = tabsListRef.current;
@@ -357,6 +383,14 @@ export function MonthDetail({ period }: { period: string }) {
           open={transferDialogOpen} 
           onOpenChange={setTransferDialogOpen} 
           accounts={bundle.accounts} 
+        />
+
+        <SettleDebtDialog
+          open={settleDialogOpen}
+          onOpenChange={setSettleDialogOpen}
+          debt={activeSettleDebt}
+          accounts={bundle.accounts}
+          onConfirm={confirmSettleDebt}
         />
 
         <TabsContent value="accounts">
@@ -714,7 +748,7 @@ export function MonthDetail({ period }: { period: string }) {
                             <input
                               type="checkbox"
                               checked={d.checked}
-                              onChange={(e) => repo.updateDebt(d.id, { checked: e.target.checked })}
+                              onChange={(e) => handleDebtCheckChange(d, e.target.checked)}
                               className="h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
                               title="Settled?"
                             />
@@ -785,7 +819,7 @@ export function MonthDetail({ period }: { period: string }) {
                             <input
                               type="checkbox"
                               checked={d.checked}
-                              onChange={(e) => repo.updateDebt(d.id, { checked: e.target.checked })}
+                              onChange={(e) => handleDebtCheckChange(d, e.target.checked)}
                               className="h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
                               title="Settled?"
                             />
@@ -1341,6 +1375,70 @@ function TransferDialog({
             <Button type="submit" disabled={!fromId || !toId || fromId === toId || !amount}>Transfer</Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SettleDebtDialog({
+  open,
+  onOpenChange,
+  debt,
+  accounts,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  debt: any | null;
+  accounts: repo.AccountRow[];
+  onConfirm: (accountId: string) => void;
+}) {
+  const [accountId, setAccountId] = React.useState("");
+
+  React.useEffect(() => {
+    if (open) setAccountId("");
+  }, [open]);
+
+  if (!debt) return null;
+
+  const isReceivable = debt.kind === "D";
+  const actionText = isReceivable ? "received the money into" : "paid the money from";
+  const titleText = isReceivable ? "Receive Debt Payment" : "Settle Payable";
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{titleText}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-2">
+          <p className="text-sm text-muted-foreground">
+            You are marking the entry for <strong className="text-foreground">{debt.person}</strong> of <strong className="text-foreground">{debt.amount}</strong> as settled.
+          </p>
+          <div className="space-y-1.5">
+            <Label htmlFor="settle-account">Which account was this {actionText}?</Label>
+            <select
+              id="settle-account"
+              value={accountId}
+              onChange={(e) => setAccountId(e.target.value)}
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
+            >
+              <option value="">-- Select Account --</option>
+              {accounts.map(a => (
+                <option key={a.id} value={a.id}>{a.name} (Balance: {a.balance})</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button 
+            disabled={!accountId} 
+            onClick={() => onConfirm(accountId)}
+          >
+            Confirm
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
