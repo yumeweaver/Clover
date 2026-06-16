@@ -161,7 +161,7 @@ export function MonthDetail({ period }: { period: string }) {
     const year = 2000 + yy;
 
     return (
-      <div className="mx-auto max-w-3xl space-y-8 p-4 md:p-6">
+      <div className="mx-auto max-w-4xl space-y-8 p-4 md:p-6">
         <div className="relative flex items-center justify-center py-2">
           <Button asChild variant="ghost" size="icon" className="absolute left-0">
             <Link href="/"><ArrowLeft className="h-4 w-4" /></Link>
@@ -213,7 +213,7 @@ export function MonthDetail({ period }: { period: string }) {
   const t = monthTotals(bundleToMonth(bundle));
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 p-4 md:p-6">
+    <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-6">
       <div className="relative flex items-center justify-center py-2">
         <Button asChild variant="ghost" size="icon" className="absolute left-0">
           <Link href="/"><ArrowLeft className="h-4 w-4" /></Link>
@@ -248,7 +248,7 @@ export function MonthDetail({ period }: { period: string }) {
               <ChevronLeft className="h-5 w-5 text-foreground stroke-[2.5]" />
             </div>
           )}
-          <TabsList ref={tabsListRef} className="flex w-full justify-start overflow-x-auto scrollbar-none flex-nowrap h-10 p-1 bg-muted rounded-lg gap-1 pr-8 pl-1">
+          <TabsList ref={tabsListRef} className="flex w-full md:grid md:grid-cols-6 justify-start overflow-x-auto scrollbar-none flex-nowrap h-10 p-1 bg-muted rounded-lg gap-1 px-1">
             <TabsTrigger value="accounts" className="gap-1.5 shrink-0"><Wallet className="h-3.5 w-3.5" /> Accounts</TabsTrigger>
             <TabsTrigger value="income" className="gap-1.5 shrink-0"><Banknote className="h-3.5 w-3.5" /> Income</TabsTrigger>
             <TabsTrigger value="expenses" className="gap-1.5 shrink-0"><ShoppingCart className="h-3.5 w-3.5" /> Expenses</TabsTrigger>
@@ -376,6 +376,9 @@ export function MonthDetail({ period }: { period: string }) {
                   🔴
                 </button>
                 <EditableText className="flex-1" value={x.category} placeholder="Category" onCommit={(v) => repo.updateExpense(x.id, { category: v })} />
+                {x.via ? (
+                  <Badge variant="secondary" className="shrink-0 text-[10px]">{x.via}</Badge>
+                ) : null}
                 <EditableText className="hidden flex-1 text-muted-foreground sm:block" value={x.notes} placeholder="Notes" onCommit={(v) => repo.updateExpense(x.id, { notes: v })} />
                 <EditableAmount className="w-28" value={x.spent} onCommit={(n) => repo.updateExpense(x.id, { spent: n })} />
               </Row>
@@ -386,40 +389,167 @@ export function MonthDetail({ period }: { period: string }) {
         </TabsContent>
 
         {/* ---------- Debt ---------- */}
-        <TabsContent value="debt">
-          <SectionCard>
-            {bundle.debts.map((d) => (
-              <Row key={d.id} onDelete={() => repo.deleteDebt(d.id)}>
-                <input
-                  type="date"
-                  value={d.date ?? ""}
-                  onChange={(e) => repo.updateDebt(d.id, { date: e.target.value || null })}
-                  className="w-[110px] shrink-0 rounded-md border bg-background px-1.5 py-1 text-xs text-muted-foreground"
-                  title="Date"
-                />
-                <input
-                  type="checkbox"
-                  checked={d.checked}
-                  onChange={(e) => repo.updateDebt(d.id, { checked: e.target.checked })}
-                  className="h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
-                  title="Settled?"
-                />
-                <EditableText className="flex-1" value={d.person} placeholder="Person" onCommit={(v) => repo.updateDebt(d.id, { person: v })} />
-                <select
-                  value={d.kind}
-                  onChange={(e) => repo.updateDebt(d.id, { kind: e.target.value as "C" | "D" })}
-                  className="shrink-0 rounded-md border bg-background px-1.5 py-1 text-xs"
-                  title="D = they owe me, C = I owe"
-                >
-                  <option value="D">D</option>
-                  <option value="C">C</option>
-                </select>
-                <EditableText className="hidden flex-1 text-muted-foreground sm:block" value={d.description} placeholder="For" onCommit={(v) => repo.updateDebt(d.id, { description: v })} />
-                <EditableAmount className="w-24" value={d.amount} onCommit={(n) => repo.updateDebt(d.id, { amount: n })} />
-              </Row>
-            ))}
+        <TabsContent value="debt" className="space-y-6">
+          {(() => {
+            const theyOweMe = bundle.debts.filter((d) => d.kind === "D");
+            const iOweThem = bundle.debts.filter((d) => d.kind === "C");
+            const totalReceivable = theyOweMe.reduce((sum, d) => sum + (d.amount || 0), 0);
+            const totalPayable = iOweThem.reduce((sum, d) => sum + (d.amount || 0), 0);
 
-          </SectionCard>
+            return (
+              <>
+                {/* Section: They Owe Me */}
+                <div className="space-y-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-blue-500 flex items-center gap-1.5 px-1">
+                    <ArrowDownCircle className="h-4 w-4" /> They Owe Me
+                  </h3>
+                  <SectionCard>
+                    {theyOweMe.length === 0 ? (
+                      <div className="py-8 text-center text-sm text-muted-foreground italic">No entries</div>
+                    ) : (
+                      theyOweMe.map((d) => (
+                        <div key={d.id} className="flex flex-col sm:flex-row sm:items-center gap-1.5 py-1 w-full">
+                          {/* Line 1 on mobile / main content on desktop */}
+                          <div className="flex items-center gap-1.5 w-full sm:flex-1 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={d.checked}
+                              onChange={(e) => repo.updateDebt(d.id, { checked: e.target.checked })}
+                              className="h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
+                              title="Settled?"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <EditableText value={d.person} placeholder="Person" onCommit={(v) => repo.updateDebt(d.id, { person: v })} />
+                            </div>
+                            
+                            {/* Desktop-only: Date and Description */}
+                            <div className="hidden sm:flex items-center gap-1.5 flex-1 min-w-0">
+                              <input
+                                type="date"
+                                value={d.date ?? ""}
+                                onChange={(e) => repo.updateDebt(d.id, { date: e.target.value || null })}
+                                className="w-[110px] shrink-0 rounded-md border bg-background px-1.5 py-1 text-xs text-muted-foreground"
+                                title="Date"
+                              />
+                              <div className="flex-1 min-w-0 text-muted-foreground">
+                                <EditableText value={d.description} placeholder="For" onCommit={(v) => repo.updateDebt(d.id, { description: v })} />
+                              </div>
+                            </div>
+
+                            {/* Mobile-only: Amount and Delete button on Line 1 */}
+                            <div className="flex sm:hidden items-center gap-1.5 shrink-0">
+                              <EditableAmount className="w-16 shrink-0" value={d.amount} onCommit={(n) => repo.updateDebt(d.id, { amount: n })} />
+                              <button onClick={() => repo.deleteDebt(d.id)} className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-60 hover:bg-destructive/10 hover:text-destructive hover:opacity-100" title="Delete">
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Line 2 on mobile: Date and Description (For) */}
+                          <div className="flex sm:hidden items-center gap-1.5 w-full pl-[22px]">
+                            <input
+                              type="date"
+                              value={d.date ?? ""}
+                              onChange={(e) => repo.updateDebt(d.id, { date: e.target.value || null })}
+                              className="w-[90px] shrink-0 rounded-md border bg-background px-1 py-0.5 text-[11px] text-muted-foreground"
+                              title="Date"
+                            />
+                            <div className="flex-1 min-w-0 text-muted-foreground">
+                              <EditableText value={d.description} placeholder="For" onCommit={(v) => repo.updateDebt(d.id, { description: v })} />
+                            </div>
+                          </div>
+
+                          {/* Desktop-only: Amount and Delete button on the right */}
+                          <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+                            <EditableAmount className="w-24 shrink-0" value={d.amount} onCommit={(n) => repo.updateDebt(d.id, { amount: n })} />
+                            <button onClick={() => repo.deleteDebt(d.id)} className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-60 hover:bg-destructive/10 hover:text-destructive hover:opacity-100" title="Delete">
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                    <Footer label="Total receivable" value={formatMain(totalReceivable)} />
+                  </SectionCard>
+                </div>
+
+                {/* Section: I Owe Them */}
+                <div className="space-y-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-destructive flex items-center gap-1.5 px-1">
+                    <ArrowUpCircle className="h-4 w-4" /> I Owe Them
+                  </h3>
+                  <SectionCard>
+                    {iOweThem.length === 0 ? (
+                      <div className="py-8 text-center text-sm text-muted-foreground italic">No entries</div>
+                    ) : (
+                      iOweThem.map((d) => (
+                        <div key={d.id} className="flex flex-col sm:flex-row sm:items-center gap-1.5 py-1 w-full">
+                          {/* Line 1 on mobile / main content on desktop */}
+                          <div className="flex items-center gap-1.5 w-full sm:flex-1 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={d.checked}
+                              onChange={(e) => repo.updateDebt(d.id, { checked: e.target.checked })}
+                              className="h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
+                              title="Settled?"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <EditableText value={d.person} placeholder="Person" onCommit={(v) => repo.updateDebt(d.id, { person: v })} />
+                            </div>
+                            
+                            {/* Desktop-only: Date and Description */}
+                            <div className="hidden sm:flex items-center gap-1.5 flex-1 min-w-0">
+                              <input
+                                type="date"
+                                value={d.date ?? ""}
+                                onChange={(e) => repo.updateDebt(d.id, { date: e.target.value || null })}
+                                className="w-[110px] shrink-0 rounded-md border bg-background px-1.5 py-1 text-xs text-muted-foreground"
+                                title="Date"
+                              />
+                              <div className="flex-1 min-w-0 text-muted-foreground">
+                                <EditableText value={d.description} placeholder="For" onCommit={(v) => repo.updateDebt(d.id, { description: v })} />
+                              </div>
+                            </div>
+
+                            {/* Mobile-only: Amount and Delete button on Line 1 */}
+                            <div className="flex sm:hidden items-center gap-1.5 shrink-0">
+                              <EditableAmount className="w-16 shrink-0" value={d.amount} onCommit={(n) => repo.updateDebt(d.id, { amount: n })} />
+                              <button onClick={() => repo.deleteDebt(d.id)} className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-60 hover:bg-destructive/10 hover:text-destructive hover:opacity-100" title="Delete">
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Line 2 on mobile: Date and Description (For) */}
+                          <div className="flex sm:hidden items-center gap-1.5 w-full pl-[22px]">
+                            <input
+                              type="date"
+                              value={d.date ?? ""}
+                              onChange={(e) => repo.updateDebt(d.id, { date: e.target.value || null })}
+                              className="w-[90px] shrink-0 rounded-md border bg-background px-1 py-0.5 text-[11px] text-muted-foreground"
+                              title="Date"
+                            />
+                            <div className="flex-1 min-w-0 text-muted-foreground">
+                              <EditableText value={d.description} placeholder="For" onCommit={(v) => repo.updateDebt(d.id, { description: v })} />
+                            </div>
+                          </div>
+
+                          {/* Desktop-only: Amount and Delete button on the right */}
+                          <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+                            <EditableAmount className="w-24 shrink-0" value={d.amount} onCommit={(n) => repo.updateDebt(d.id, { amount: n })} />
+                            <button onClick={() => repo.deleteDebt(d.id)} className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-60 hover:bg-destructive/10 hover:text-destructive hover:opacity-100" title="Delete">
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                    <Footer label="Total payable" value={formatMain(totalPayable)} />
+                  </SectionCard>
+                </div>
+              </>
+            );
+          })()}
         </TabsContent>
 
         {/* ---------- Goals ---------- */}
@@ -485,7 +615,7 @@ function SectionCard({ children }: { children: React.ReactNode }) {
 
 function Row({ children, onDelete }: { children: React.ReactNode; onDelete: () => void }) {
   return (
-    <div className="flex items-center gap-1.5 py-1">
+    <div className="flex items-center gap-1.5 py-1 w-full">
       {children}
       <button onClick={onDelete} className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-60 hover:bg-destructive/10 hover:text-destructive hover:opacity-100" title="Delete">
         <Trash2 className="h-4 w-4" />
@@ -540,6 +670,9 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!name || !amount) return;
+    if ((tab === "income" || tab === "expenses") && !via) return;
+
     const amt = parseFloat(amount) || 0;
     const d = date || null;
 
@@ -550,7 +683,7 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
     } else if (tab === "income") {
       await repo.addIncome(targetMonthId, { source: name, received: amt, date: d, notes, via });
     } else if (tab === "expenses") {
-      await repo.addExpense(targetMonthId, { category: name, spent: amt, date: d, notes, isImpulse });
+      await repo.addExpense(targetMonthId, { category: name, spent: amt, date: d, notes, isImpulse, via });
     } else if (tab === "debt") {
       await repo.addDebt(targetMonthId, { person: name, amount: amt, date: d, description: notes, kind: debtKind });
     } else if (tab === "goals") {
@@ -619,10 +752,10 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
             </div>
           )}
 
-          {/* Via — income only */}
-          {tab === "income" && (
+          {/* Via — income & expenses */}
+          {(tab === "income" || tab === "expenses") && (
             <div className="space-y-1.5">
-              <Label htmlFor="entry-via">Via</Label>
+              <Label htmlFor="entry-via">{tab === "expenses" ? "Spent from (Via)" : "Via"}</Label>
               <div className="flex flex-wrap gap-1.5">
                 {[
                   { id: "bKash", icon: <Smartphone className="h-3 w-3" /> },
@@ -680,14 +813,22 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
                 <button
                   type="button"
                   onClick={() => setDebtKind("C")}
-                  className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border py-2 text-sm font-medium transition-colors ${debtKind === "C" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted"}`}
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border py-2 text-sm font-medium transition-colors ${
+                    debtKind === "C" 
+                      ? "border-destructive bg-destructive/10 text-destructive" 
+                      : "border-border text-muted-foreground hover:bg-muted"
+                  }`}
                 >
                   <ArrowUpCircle className="h-4 w-4" /> I owe them
                 </button>
                 <button
                   type="button"
                   onClick={() => setDebtKind("D")}
-                  className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border py-2 text-sm font-medium transition-colors ${debtKind === "D" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted"}`}
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border py-2 text-sm font-medium transition-colors ${
+                    debtKind === "D" 
+                      ? "border-blue-500 bg-blue-500/10 text-blue-500" 
+                      : "border-border text-muted-foreground hover:bg-muted"
+                  }`}
                 >
                   <ArrowDownCircle className="h-4 w-4" /> They owe me
                 </button>
@@ -697,7 +838,13 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => { reset(); onOpenChange(false); }} className="gap-1.5"><X className="h-4 w-4" /> Cancel</Button>
-            <Button type="submit" className="gap-1.5"><Check className="h-4 w-4" /> Add</Button>
+            <Button 
+              type="submit" 
+              className="gap-1.5"
+              disabled={((tab === "income" || tab === "expenses") && !via) || !name || !amount}
+            >
+              <Check className="h-4 w-4" /> Add
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

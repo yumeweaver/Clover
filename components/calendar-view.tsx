@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ChevronLeft, ChevronRight, TrendingUp, TrendingDown, Handshake } from "lucide-react";
+import { ChevronLeft, ChevronRight, TrendingUp, TrendingDown, Handshake, CalendarDays } from "lucide-react";
 import { getCalendarEntries, type CalendarEntry } from "@/lib/repo";
 import { useCurrency } from "@/hooks/use-currency";
 import { cn } from "@/lib/utils";
@@ -122,12 +122,12 @@ export function CalendarView() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 p-4 md:p-6">
-      <header>
+    <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-6">
+      <header className="flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
+          <CalendarDays className="h-5 w-5" />
+        </div>
         <h1 className="text-2xl font-bold tracking-tight">Calendar</h1>
-        <p className="text-sm text-muted-foreground">
-          View incomes, expenses, and debts by day
-        </p>
       </header>
 
       {/* Month Calendar Widget */}

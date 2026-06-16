@@ -55,10 +55,13 @@ export interface ExpenseRow {
   monthId: string;
   date: string | null;   // "YYYY-MM-DD" or null
   category: string;
+  via: string;           // payment method: "bKash", "Cash", etc.
   budgeted: number | null;
   spent: number;
   isImpulse: boolean;
   notes: string;
+  color?: string;        // custom envelope color
+  icon?: string;         // custom envelope icon or emoji
   sort: number;
   updatedAt: number;
 }
@@ -144,6 +147,12 @@ export class JourneyDB extends Dexie {
       incomes: "id, monthId, date, via",
     }).upgrade(tx => {
       return tx.table("incomes").toCollection().modify(r => { if (r.via === undefined) r.via = ""; });
+    });
+    this.version(4).upgrade(tx => {
+      return tx.table("expenses").toCollection().modify(r => { if (r.color === undefined) r.color = ""; });
+    });
+    this.version(5).upgrade(tx => {
+      return tx.table("expenses").toCollection().modify(r => { if (r.icon === undefined) r.icon = ""; });
     });
   }
 }

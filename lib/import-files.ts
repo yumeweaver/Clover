@@ -62,7 +62,7 @@ function monthToRows(m: Month): {
       received: x.received, notes: x.notes, sort: i, updatedAt: ts,
     })),
     expenses: m.expenses.map((x, i) => ({
-      id: newId(), monthId, date: null, category: x.category, budgeted: x.budgeted,
+      id: newId(), monthId, date: null, category: x.category, via: "", budgeted: x.budgeted,
       spent: x.spent, isImpulse: x.isImpulse, notes: x.notes, sort: i, updatedAt: ts,
     })),
     debts: m.debts.map((x, i) => ({

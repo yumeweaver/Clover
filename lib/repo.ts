@@ -126,7 +126,7 @@ export async function createMonth(year: number, month: number): Promise<string> 
     });
 
     // Determine envelopes to populate
-    let envelopesToCreate: { category: string; budgeted: number }[] = [];
+    let envelopesToCreate: { category: string; budgeted: number; color?: string; icon?: string }[] = [];
 
     // Find all months to search for the latest one
     const allMonths = await db.months.toArray();
@@ -138,15 +138,21 @@ export async function createMonth(year: number, month: number): Promise<string> 
       // Roll over from the latest existing month
       const latestMonth = pastMonths[0];
       const latestExpenses = await db.expenses.where("monthId").equals(latestMonth.id).toArray();
-      const map = new Map<string, number>();
+      const map = new Map<string, { budgeted: number; color?: string; icon?: string }>();
       for (const exp of latestExpenses) {
         if (exp.category && exp.budgeted && exp.budgeted > 0) {
-          map.set(exp.category, (map.get(exp.category) || 0) + exp.budgeted);
+          map.set(exp.category, {
+            budgeted: (map.get(exp.category)?.budgeted || 0) + exp.budgeted,
+            color: exp.color,
+            icon: exp.icon,
+          });
         }
       }
-      envelopesToCreate = Array.from(map.entries()).map(([category, budgeted]) => ({
+      envelopesToCreate = Array.from(map.entries()).map(([category, info]) => ({
         category,
-        budgeted
+        budgeted: info.budgeted,
+        color: info.color,
+        icon: info.icon,
       }));
     }
 
@@ -165,10 +171,13 @@ export async function createMonth(year: number, month: number): Promise<string> 
         monthId: id,
         date: null,
         category: env.category,
+        via: "",
         budgeted: env.budgeted,
         spent: 0,
         isImpulse: false,
         notes: "Rolled over Envelope",
+        color: env.color || "",
+        icon: env.icon || "",
         sort: idx,
         updatedAt: ts
       }));
@@ -221,10 +230,36 @@ async function nextSort(table: "accounts" | "incomes" | "expenses" | "debts" | "
 
 export async function addExpense(monthId: string, data: Partial<ExpenseRow> = {}): Promise<string> {
   const id = newId();
-  await db.expenses.put({
-    id, monthId, date: null, category: "", budgeted: null, spent: 0, isImpulse: false,
-    notes: "", sort: await nextSort("expenses", monthId), updatedAt: now(), ...data,
-  });
+  const row = {
+    id, monthId, date: null, category: "", via: "", budgeted: null, spent: 0, isImpulse: false,
+    notes: "", color: "", icon: "", sort: await nextSort("expenses", monthId), updatedAt: now(), ...data,
+  };
+  await db.expenses.put(row);
+
+  // Auto-debit matching account when via is set
+  if (row.via && row.spent > 0) {
+    const accounts = await db.accounts.where("monthId").equals(monthId).toArray();
+    const match = accounts.find(a => {
+      const name = a.name.toLowerCase();
+      const via = row.via.toLowerCase();
+      if (name === via) return true;
+      if (via === "cash" && (name === "wallet" || name === "cash (wallet)")) return true;
+      if (via === "wallet" && (name === "cash" || name === "cash (wallet)")) return true;
+      return false;
+    });
+    if (match) {
+      await db.accounts.update(match.id, { balance: match.balance - row.spent, updatedAt: now() });
+    } else {
+      // Auto-create matching account with negative balance
+      await addAccount(monthId, {
+        name: row.via,
+        balance: -row.spent,
+        kind: row.via.toLowerCase() === "cash" || row.via.toLowerCase() === "wallet" ? "cash" : "mobile",
+        notes: "Automatically created from Expense entry",
+      });
+    }
+  }
+
   return id;
 }
 export async function updateExpense(id: string, patch: Partial<ExpenseRow>): Promise<void> {
@@ -255,6 +290,14 @@ export async function addIncome(monthId: string, data: Partial<IncomeRow> = {}):
     });
     if (match) {
       await db.accounts.update(match.id, { balance: match.balance + row.received, updatedAt: now() });
+    } else {
+      // Auto-create matching account when it does not exist
+      await addAccount(monthId, {
+        name: row.via,
+        balance: row.received,
+        kind: row.via.toLowerCase() === "cash" || row.via.toLowerCase() === "wallet" ? "cash" : "mobile",
+        notes: "Automatically created from Income entry",
+      });
     }
   }
 

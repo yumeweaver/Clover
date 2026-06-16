@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Check, Plus, RefreshCw, Trash2, Loader2, Pencil } from "lucide-react";
+import { Check, Plus, RefreshCw, Trash2, Loader2, Pencil, PiggyBank } from "lucide-react";
 import { toast } from "sonner";
 import {
   getSmileyLog,
@@ -62,7 +62,9 @@ export function SmileyTracker() {
   if (goal === null) {
     return (
       <div className="mx-auto max-w-md p-6 text-center space-y-6 mt-12">
-        <div className="text-6xl">🟦</div>
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <PiggyBank className="h-8 w-8" />
+        </div>
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Set your Savings Goal</h1>
           <p className="mt-2 text-sm text-muted-foreground">How much are you aiming to save?</p>
@@ -115,11 +117,13 @@ export function SmileyTracker() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 p-4 md:p-6">
-      <div className="flex items-center gap-3">
-        <span className="text-3xl">🟦</span>
+    <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-6">
+      <header className="flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
+          <PiggyBank className="h-5 w-5" />
+        </div>
         <h1 className="text-2xl font-bold tracking-tight">Savings Tracker</h1>
-      </div>
+      </header>
 
       {/* Goal progress */}
       <Card>

@@ -89,9 +89,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-dvh md:flex">
+    <div className="relative min-h-dvh md:flex">
       {/* Mobile top-right theme toggle */}
-      <div className="fixed right-4 top-4 z-50 md:hidden">
+      <div className="absolute right-4 top-4 z-50 md:hidden">
         <ThemeToggle className="h-9 w-9 bg-card border shadow-md rounded-full flex items-center justify-center" />
       </div>
 

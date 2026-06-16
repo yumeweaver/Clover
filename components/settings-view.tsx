@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useTheme } from "next-themes";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Download, Moon, Sun, Trash2, Upload, CalendarPlus, Shield } from "lucide-react";
+import { Download, Moon, Sun, Trash2, Upload, CalendarPlus, Shield, Settings } from "lucide-react";
 import { toast } from "sonner";
 import { db, exportBackup, importBackup, type Backup } from "@/lib/db";
 import { createMonth, listMonths } from "@/lib/repo";
@@ -71,8 +71,13 @@ export function SettingsView() {
   const isDark = mounted && resolvedTheme === "dark";
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 p-4 md:p-6">
-      <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+    <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-6">
+      <header className="flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
+          <Settings className="h-5 w-5" />
+        </div>
+        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+      </header>
 
       <Card>
         <CardHeader><CardTitle className="text-base">Appearance</CardTitle></CardHeader>

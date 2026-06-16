@@ -15,4 +15,6 @@ const nextConfig = {
 
 export default withSerwist(nextConfig);
 
-import('@opennextjs/cloudflare').then(m => m.initOpenNextCloudflareForDev());
+if (process.env.CF_DEV === "true") {
+  import('@opennextjs/cloudflare').then(m => m.initOpenNextCloudflareForDev());
+}

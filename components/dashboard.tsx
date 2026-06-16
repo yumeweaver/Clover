@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowRight, PiggyBank, TrendingDown, TrendingUp, Wallet, Plus, CalendarPlus, Banknote, ShoppingCart, Handshake, Target } from "lucide-react";
+import { ArrowRight, PiggyBank, TrendingDown, TrendingUp, Wallet, Plus, CalendarPlus, Banknote, ShoppingCart, Handshake, Target, LayoutDashboard } from "lucide-react";
 import { getAllBundles, getSmileyLog, bundleToMonth, createMonth, type MonthBundle } from "@/lib/repo";
 import { getMeta } from "@/lib/db";
 import {
@@ -97,10 +97,12 @@ export function Dashboard() {
   const smileyPct = (smileyGoal !== null && smileyGoal > 0) ? Math.min(100, (smileySaved / smileyGoal) * 100) : 0;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-6">
-      <header>
+    <div className="mx-auto max-w-4xl space-y-6 p-4 md:p-6">
+      <header className="flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
+          <LayoutDashboard className="h-5 w-5" />
+        </div>
         <h1 className="text-2xl font-bold tracking-tight">{userName ? `Welcome, ${userName}` : "Dashboard"}</h1>
-        <p className="text-sm text-muted-foreground">{latest.month.label} · latest</p>
       </header>
 
       {/* KPIs */}
