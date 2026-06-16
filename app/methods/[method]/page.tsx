@@ -4,19 +4,35 @@ import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowLeft, Banknote, ShoppingCart, TrendingDown, TrendingUp, Layers } from "lucide-react";
+import { ArrowLeft, Banknote, ShoppingCart, TrendingDown, TrendingUp, Layers, PiggyBank } from "lucide-react";
 import { db } from "@/lib/db";
 import { getAllBundles, getCalendarEntries, bundleToMonth, CalendarEntry } from "@/lib/repo";
 import { useCurrency } from "@/hooks/use-currency";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { colorThemes, getAccountIcon } from "@/components/month-detail";
 
 export default function MethodHistoryPage() {
   const params = useParams();
   const router = useRouter();
   const method = decodeURIComponent(params.method as string);
   const { formatMain } = useCurrency();
+
+  const account = useLiveQuery(async () => {
+    const all = await db.accounts.toArray();
+    return all.find(a => a.name === method) || null;
+  }, [method]);
+
+  const iconElement = React.useMemo(() => {
+    if (!account) return <Layers className="h-5 w-5 text-primary shrink-0" />;
+    const emoji = account.emoji || "Wallet";
+    return (
+      <div className="p-1.5 rounded-lg shrink-0 bg-primary/10 text-primary" title="Account Icon">
+        {getAccountIcon(emoji)}
+      </div>
+    );
+  }, [account]);
 
   const data = useLiveQuery(async () => {
     const allMonths = await db.months.toArray();
@@ -84,7 +100,7 @@ export default function MethodHistoryPage() {
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <h1 className="text-xl font-bold tracking-tight px-1 flex items-center gap-2">
-          <Layers className="h-5 w-5 text-primary" /> {method} History
+          {iconElement} {method} History
         </h1>
       </div>
 
@@ -107,7 +123,8 @@ export default function MethodHistoryPage() {
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
-            <div className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">
+            <div className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1 flex items-center justify-center gap-1">
+              <PiggyBank className="h-3 w-3 text-primary" />
               Net Flow
             </div>
             <div className={`text-xl font-bold ${data.overallIncome >= data.overallExpense ? "text-success" : "text-destructive"}`}>

@@ -32,6 +32,8 @@ export interface AccountRow {
   balance: number;
   monthlyDeposit: number | null;
   group: string | null;
+  tenure?: string | null;
+  color?: string | null;
   notes: string;
   sort: number;
   updatedAt: number;
@@ -165,6 +167,14 @@ export class CloverDB extends Dexie {
     });
     this.version(6).stores({
       deletions: "id, tableName, deletedId, updatedAt",
+    });
+    this.version(7).stores({
+      expenses: "id, monthId, isImpulse, date, via",
+    }).upgrade(tx => {
+      return tx.table("expenses").toCollection().modify(r => { if (r.via === undefined) r.via = ""; });
+    });
+    this.version(8).upgrade(tx => {
+      return tx.table("accounts").toCollection().modify(r => { if (r.color === undefined) r.color = ""; });
     });
   }
 }

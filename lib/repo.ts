@@ -21,6 +21,8 @@ import {
 import type { Month } from "./types";
 import { queueSync } from "./sync";
 
+export type { AccountRow };
+
 export interface MonthBundle {
   month: MonthRow;
   accounts: AccountRow[];
@@ -350,7 +352,7 @@ export async function addAccount(monthId: string, data: Partial<AccountRow> = {}
   const id = newId();
   await db.accounts.put({
     id, monthId, emoji: "", name: "", kind: "cash", balance: 0, monthlyDeposit: null,
-    group: null, notes: "", sort: await nextSort("accounts", monthId), updatedAt: now(), ...data,
+    group: null, tenure: null, notes: "", sort: await nextSort("accounts", monthId), updatedAt: now(), ...data,
   });
   queueSync();
   return id;

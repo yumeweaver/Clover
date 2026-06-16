@@ -7,10 +7,17 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { useCurrency } from "@/hooks/use-currency";
+import { cn } from "@/lib/utils";
 import { CalendarEntryType } from "@/lib/repo";
 import { db } from "@/lib/db";
 
-export function UniversalSearch() {
+export function UniversalSearch({ 
+  variant = "header", 
+  showPlusButton = false 
+}: { 
+  variant?: "header" | "fab"; 
+  showPlusButton?: boolean; 
+}) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState<"all" | CalendarEntryType>("all");
@@ -79,9 +86,22 @@ export function UniversalSearch() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="icon" className="absolute right-0" title="Universal Search">
-          <Search className="h-4 w-4 text-muted-foreground hover:text-foreground transition-colors" />
-        </Button>
+        {variant === "fab" ? (
+          <button
+            className={cn(
+              "fixed right-4 z-40 flex h-14 w-14 items-center justify-center rounded-xl border-2 border-dashed border-primary/65 bg-background/95 backdrop-blur-md text-primary shadow-xl hover:border-primary/85 hover:bg-background transition-all active:scale-95 md:hidden",
+              showPlusButton ? "bottom-36" : "bottom-20"
+            )}
+            title="Universal Search"
+            aria-label="Universal Search"
+          >
+            <Search className="h-6 w-6" />
+          </button>
+        ) : (
+          <Button variant="ghost" size="icon" className="absolute right-0 hidden md:inline-flex" title="Universal Search">
+            <Search className="h-4 w-4 text-muted-foreground hover:text-foreground transition-colors" />
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg overflow-hidden flex flex-col max-h-[85vh]">
         <DialogHeader>

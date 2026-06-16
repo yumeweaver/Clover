@@ -24,6 +24,9 @@ export interface Account {
   monthlyDeposit: number | null;
   /** Groups the three DPS schemes under one "DPS" total in the UI. */
   group: string | null;
+  /** For DPS accounts: tenure duration (e.g. 3 years, 60 months) */
+  tenure?: string | null;
+  color?: string | null;
   notes: string;
 }
 

@@ -633,32 +633,6 @@ export function BudgetManager() {
                 maxLength={4}
               />
 
-              {/* Lucide Grid */}
-              <Label className="text-[11px] text-muted-foreground uppercase tracking-wide block pt-1">Or select a standard icon</Label>
-              <div className="grid grid-cols-9 gap-1.5 max-h-36 overflow-y-auto border p-2 rounded-md bg-muted/40 scrollbar-thin">
-                {Object.keys(lucideIconMap).map((iconName) => {
-                  const IconComp = lucideIconMap[iconName];
-                  const isSelected = newIcon === iconName && !emojiInput;
-                  return (
-                    <button
-                      key={iconName}
-                      type="button"
-                      onClick={() => {
-                        setNewIcon(iconName);
-                        setEmojiInput("");
-                      }}
-                      className={`flex aspect-square items-center justify-center rounded-md border transition-all ${
-                        isSelected 
-                          ? "bg-primary text-primary-foreground border-primary scale-105" 
-                          : "bg-background text-muted-foreground border-border hover:bg-accent hover:text-accent-foreground"
-                      }`}
-                      title={iconName}
-                    >
-                      <IconComp className="h-4 w-4" />
-                    </button>
-                  );
-                })}
-              </div>
             </div>
 
             {/* Category Name */}

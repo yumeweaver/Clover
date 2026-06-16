@@ -8,7 +8,7 @@ import {
   ArrowLeft, Plus, Trash2, Wallet, Banknote, ShoppingCart, Handshake, Target,
   StickyNote, TrendingUp, TrendingDown, PiggyBank, Percent, ArrowUpCircle,
   ArrowDownCircle, Smartphone, Landmark, CircleDollarSign, Layers, Rocket,
-  CalendarDays, User, FileText, Check, X, Tag, Hash, Clock, ChevronLeft, ChevronRight, ArrowRightLeft,
+  CalendarDays, User, FileText, Check, X, Tag, Hash, Clock, ChevronLeft, ChevronRight, ArrowRightLeft, Pencil,
 } from "lucide-react";
 import { getMonthBundle, bundleToMonth } from "@/lib/repo";
 import * as repo from "@/lib/repo";
@@ -30,6 +30,31 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EditableText, EditableAmount, EditableDate } from "@/components/editable";
+
+export const colorThemes: Record<string, { bg: string; text: string; ring: string; border: string }> = {
+  blue: { bg: "bg-blue-500/10", text: "text-blue-500", ring: "ring-blue-500", border: "border-blue-500/30" },
+  green: { bg: "bg-emerald-500/10", text: "text-emerald-500", ring: "ring-emerald-500", border: "border-emerald-500/30" },
+  purple: { bg: "bg-purple-500/10", text: "text-purple-500", ring: "ring-purple-500", border: "border-purple-500/30" },
+  teal: { bg: "bg-teal-500/10", text: "text-teal-500", ring: "ring-teal-500", border: "border-teal-500/30" },
+  orange: { bg: "bg-orange-500/10", text: "text-orange-500", ring: "ring-orange-500", border: "border-orange-500/30" },
+  pink: { bg: "bg-pink-500/10", text: "text-pink-500", ring: "ring-pink-500", border: "border-pink-500/30" },
+  gray: { bg: "bg-slate-500/10", text: "text-slate-500", ring: "ring-slate-500", border: "border-slate-500/30" },
+};
+
+export const lucideIconMap: Record<string, React.ComponentType<{ className?: string }>> = {
+  Wallet, Banknote, Landmark, Smartphone, PiggyBank,
+  Percent, TrendingUp, Handshake, Target, StickyNote, Rocket,
+  CircleDollarSign
+};
+
+export function getAccountIcon(iconName?: string | null) {
+  if (!iconName) return <Wallet className="h-4 w-4" />;
+  if (!lucideIconMap[iconName]) {
+    return <span className="text-base shrink-0 font-normal leading-none">{iconName}</span>;
+  }
+  const IconComp = lucideIconMap[iconName];
+  return <IconComp className="h-4 w-4" />;
+}
 
 const VALID_TABS = ["accounts", "income", "expenses", "debt", "goals", "notes"];
 const VALID_FILTERS = ["all", "impulse", "regular"] as const;
@@ -54,6 +79,20 @@ export function MonthDetail({ period }: { period: string }) {
   const [dialogOrigin, setDialogOrigin] = React.useState<string | undefined>();
   const [showLeftArrow, setShowLeftArrow] = React.useState(false);
   const [showRightArrow, setShowRightArrow] = React.useState(false);
+
+  // States for inline editing of accounts
+  const [editingAccountId, setEditingAccountId] = React.useState<string | null>(null);
+  const [editName, setEditName] = React.useState("");
+  const [editColor, setEditColor] = React.useState("blue");
+  const [editIcon, setEditIcon] = React.useState("Wallet");
+  const [editEmojiInput, setEditEmojiInput] = React.useState("");
+
+  // States for inline editing of expenses/envelopes
+  const [editingExpenseId, setEditingExpenseId] = React.useState<string | null>(null);
+  const [editExpenseName, setEditExpenseName] = React.useState("");
+  const [editExpenseColor, setEditExpenseColor] = React.useState("blue");
+  const [editExpenseIcon, setEditExpenseIcon] = React.useState("ShoppingCart");
+  const [editExpenseEmojiInput, setEditExpenseEmojiInput] = React.useState("");
 
   // Monitor tab list scrolling to toggle navigation arrows dynamically
   React.useEffect(() => {
@@ -320,18 +359,113 @@ export function MonthDetail({ period }: { period: string }) {
           accounts={bundle.accounts} 
         />
 
-        {/* ---------- Accounts ---------- */}
         <TabsContent value="accounts">
           <SectionCard>
-            {bundle.accounts.map((a) => (
-              <Row key={a.id} onDelete={() => repo.deleteAccount(a.id)}>
-                <EditableText className="flex-1" value={a.name} placeholder="Account" onCommit={(v) => repo.updateAccount(a.id, { name: v })} />
-                {a.kind === "dps" && a.monthlyDeposit != null ? (
-                  <Badge variant="secondary" className="shrink-0">{formatMain(a.monthlyDeposit)}/mo</Badge>
-                ) : null}
-                <EditableAmount className="w-28" value={a.balance} onCommit={(n) => repo.updateAccount(a.id, { balance: n })} />
-              </Row>
-            ))}
+            {bundle.accounts.map((a) => {
+              const isEditing = editingAccountId === a.id;
+              return (
+                <Row key={a.id} onDelete={() => repo.deleteAccount(a.id)} showDelete={!isEditing}>
+                  {isEditing ? (
+                    <div className="flex-1 flex items-center gap-2 min-w-0">
+                      {/* Emoji input with overlay */}
+                      <div className="relative shrink-0">
+                        <input
+                          value={editEmojiInput}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setEditEmojiInput(val);
+                            if (val.trim()) {
+                              setEditIcon(val.trim());
+                            } else {
+                              setEditIcon("Wallet");
+                            }
+                          }}
+                          placeholder=""
+                          className="w-9 h-8 text-center rounded-lg border-none text-base outline-none focus:ring-2 focus:ring-ring shrink-0 transition-colors duration-200 bg-primary/10 text-primary"
+                          maxLength={4}
+                          title="Type an emoji (e.g. 💳)"
+                        />
+                        {!editEmojiInput && (
+                          <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-primary">
+                            {getAccountIcon(editIcon)}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Name input */}
+                      <input
+                        autoFocus
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        className="flex-1 w-full min-w-[80px] h-8 rounded-lg border border-input bg-background px-2.5 py-1 text-sm outline-none focus:ring-2 focus:ring-ring"
+                        placeholder="Account Name"
+                      />
+
+                      {/* Save / Cancel buttons */}
+                      <div className="flex items-center gap-1 shrink-0 pr-1">
+                        <button
+                          onClick={async () => {
+                            const v = editName.trim();
+                            if (v) {
+                              await repo.updateAccount(a.id, {
+                                name: v,
+                                emoji: editIcon
+                              });
+                            }
+                            setEditingAccountId(null);
+                          }}
+                          className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-success/20 text-success transition-colors shrink-0"
+                          title="Save changes"
+                        >
+                          <Check className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => setEditingAccountId(null)}
+                          className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-destructive/20 text-destructive transition-colors shrink-0"
+                          title="Cancel"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <Link 
+                        href={`/methods/${encodeURIComponent(a.name)}`}
+                        className="flex-grow flex items-center gap-2 min-w-0 hover:opacity-80 transition-opacity text-foreground"
+                      >
+                        <div className="p-1.5 rounded-lg shrink-0 bg-primary/10 text-primary" title="Account Icon">
+                          {getAccountIcon(a.emoji || "Wallet")}
+                        </div>
+                        <div className="flex flex-col min-w-0 items-start">
+                          <span className="font-medium text-sm truncate w-full text-left">{a.name}</span>
+                          {a.kind === "dps" && a.monthlyDeposit != null && (
+                            <span className="text-[10px] text-muted-foreground leading-none mt-0.5 whitespace-nowrap">
+                              {formatMain(a.monthlyDeposit)}/mo
+                            </span>
+                          )}
+                        </div>
+                      </Link>
+                      
+                      <button
+                        onClick={() => {
+                          setEditingAccountId(a.id);
+                          setEditName(a.name);
+                          setEditIcon(a.emoji || "Wallet");
+                          setEditEmojiInput(lucideIconMap[a.emoji || ""] ? "" : (a.emoji || ""));
+                        }}
+                        className="shrink-0 p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                        title="Edit account details"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+
+                      <EditableAmount className="w-24 sm:w-28 shrink-0" value={a.balance} onCommit={(n) => repo.updateAccount(a.id, { balance: n })} />
+                    </>
+                  )}
+                </Row>
+              );
+            })}
 
             <Footer label="Total balance" value={formatMain(t.balance)} />
           </SectionCard>
@@ -403,30 +537,152 @@ export function MonthDetail({ period }: { period: string }) {
             {bundle.expenses
               .filter((x) => expenseFilter === "all" ? true : expenseFilter === "impulse" ? x.isImpulse : !x.isImpulse)
               .filter((x) => expenseViaFilter ? x.via === expenseViaFilter : true)
-              .map((x) => (
-              <Row key={x.id} onDelete={() => repo.deleteExpense(x.id)}>
-                <EditableDate
-                  value={x.date}
-                  onCommit={(v) => repo.updateExpense(x.id, { date: v })}
-                  className="w-[110px] shrink-0 border bg-background px-1.5 py-1 text-xs text-muted-foreground"
-                />
-                <button
-                  onClick={() => repo.updateExpense(x.id, { isImpulse: !x.isImpulse })}
-                  title="Toggle impulse 🔴"
-                  className={`shrink-0 text-base transition-opacity ${x.isImpulse ? "opacity-100" : "opacity-25 grayscale"}`}
-                >
-                  🔴
-                </button>
-                <EditableText className="flex-1" value={x.category} placeholder="Category" onCommit={(v) => repo.updateExpense(x.id, { category: v })} />
-                {x.via ? (
-                  <Link href={`/methods/${encodeURIComponent(x.via)}`} className="shrink-0">
-                    <Badge variant="secondary" className="text-[10px] hover:bg-secondary/80 transition-colors">{x.via}</Badge>
-                  </Link>
-                ) : null}
-                <EditableText className="hidden flex-1 text-muted-foreground sm:block" value={x.notes} placeholder="Notes" onCommit={(v) => repo.updateExpense(x.id, { notes: v })} />
-                <EditableAmount className="w-28" value={x.spent} onCommit={(n) => repo.updateExpense(x.id, { spent: n })} />
-              </Row>
-            ))}
+              .map((x) => {
+                const isEditing = editingExpenseId === x.id;
+                return (
+                  <Row key={x.id} onDelete={() => repo.deleteExpense(x.id)} showDelete={!isEditing}>
+                    {isEditing ? (
+                      <div className="flex-1 flex items-center gap-2 min-w-0">
+                        {/* Emoji input with overlay */}
+                        {(() => {
+                          const c = editExpenseColor && colorThemes[editExpenseColor] ? colorThemes[editExpenseColor] : colorThemes.blue;
+                          return (
+                            <div className="relative shrink-0">
+                              <input
+                                value={editExpenseEmojiInput}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setEditExpenseEmojiInput(val);
+                                  if (val.trim()) {
+                                    setEditExpenseIcon(val.trim());
+                                  } else {
+                                    setEditExpenseIcon("ShoppingCart");
+                                  }
+                                }}
+                                placeholder=""
+                                className={`w-9 h-8 text-center rounded-lg border-none text-base outline-none focus:ring-2 focus:ring-ring shrink-0 transition-colors duration-200 ${c.bg} ${c.text}`}
+                                maxLength={4}
+                                title="Type an emoji (e.g. 💳)"
+                              />
+                              {!editExpenseEmojiInput && (
+                                <div className={`absolute inset-0 flex items-center justify-center pointer-events-none ${c.text}`}>
+                                  {getAccountIcon(editExpenseIcon)}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+
+                        {/* Category input */}
+                        <input
+                          autoFocus
+                          value={editExpenseName}
+                          onChange={(e) => setEditExpenseName(e.target.value)}
+                          className="flex-1 w-full min-w-[80px] h-8 rounded-lg border border-input bg-background px-2.5 py-1 text-sm outline-none focus:ring-2 focus:ring-ring"
+                          placeholder="Category Name"
+                        />
+
+                        {/* Color dots */}
+                        <div className="flex items-center gap-1 shrink-0 px-1">
+                          {[
+                            { id: "blue", bg: "bg-blue-500", border: "ring-blue-500" },
+                            { id: "green", bg: "bg-emerald-500", border: "ring-emerald-500" },
+                            { id: "purple", bg: "bg-purple-500", border: "ring-purple-500" },
+                            { id: "teal", bg: "bg-teal-500", border: "ring-teal-500" },
+                            { id: "orange", bg: "bg-orange-500", border: "ring-orange-500" },
+                            { id: "pink", bg: "bg-pink-500", border: "ring-pink-500" },
+                            { id: "gray", bg: "bg-slate-500", border: "ring-slate-500" },
+                          ].map((colorOpt) => (
+                            <button
+                              key={colorOpt.id}
+                              type="button"
+                              onClick={() => setEditExpenseColor(colorOpt.id)}
+                              className={`h-3.5 w-3.5 rounded-full ${colorOpt.bg} transition-all ${
+                                editExpenseColor === colorOpt.id 
+                                  ? "scale-125 ring-2 ring-offset-1 ring-offset-background " + colorOpt.border 
+                                  : "opacity-60 hover:opacity-100"
+                              }`}
+                              title={colorOpt.id}
+                            />
+                          ))}
+                        </div>
+
+                        {/* Save / Cancel buttons */}
+                        <div className="flex items-center gap-1 shrink-0 pr-1">
+                          <button
+                            onClick={async () => {
+                              const v = editExpenseName.trim();
+                              if (v) {
+                                await repo.updateExpense(x.id, {
+                                  category: v,
+                                  color: editExpenseColor,
+                                  icon: editExpenseIcon
+                                });
+                              }
+                              setEditingExpenseId(null);
+                            }}
+                            className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-success/20 text-success transition-colors shrink-0"
+                            title="Save changes"
+                          >
+                            <Check className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={() => setEditingExpenseId(null)}
+                            className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-destructive/20 text-destructive transition-colors shrink-0"
+                            title="Cancel"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <EditableDate
+                          value={x.date}
+                          onCommit={(v) => repo.updateExpense(x.id, { date: v })}
+                          className="w-[110px] shrink-0 border bg-background px-1.5 py-1 text-xs text-muted-foreground"
+                        />
+                        <button
+                          onClick={() => repo.updateExpense(x.id, { isImpulse: !x.isImpulse })}
+                          title="Toggle impulse 🔴"
+                          className={`shrink-0 text-base transition-opacity ${x.isImpulse ? "opacity-100" : "opacity-25 grayscale"}`}
+                        >
+                          🔴
+                        </button>
+                        {(() => {
+                          const c = x.color && colorThemes[x.color] ? colorThemes[x.color] : colorThemes.blue;
+                          return (
+                            <div className={`p-1.5 rounded-lg shrink-0 ${c.bg} ${c.text}`} title="Envelope Icon">
+                              {getAccountIcon(x.icon || "ShoppingCart")}
+                            </div>
+                          );
+                        })()}
+                        <span className="font-medium text-sm truncate">{x.category}</span>
+                        <button
+                          onClick={() => {
+                            setEditingExpenseId(x.id);
+                            setEditExpenseName(x.category);
+                            setEditExpenseColor(x.color || "blue");
+                            setEditExpenseIcon(x.icon || "ShoppingCart");
+                            setEditExpenseEmojiInput(lucideIconMap[x.icon || ""] ? "" : (x.icon || ""));
+                          }}
+                          className="shrink-0 p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                          title="Edit envelope details"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        {x.via ? (
+                          <Link href={`/methods/${encodeURIComponent(x.via)}`} className="shrink-0">
+                            <Badge variant="secondary" className="text-[10px] hover:bg-secondary/80 transition-colors">{x.via}</Badge>
+                          </Link>
+                        ) : null}
+                        <EditableText className="hidden flex-1 text-muted-foreground sm:block" value={x.notes} placeholder="Notes" onCommit={(v) => repo.updateExpense(x.id, { notes: v })} />
+                        <EditableAmount className="w-28" value={x.spent} onCommit={(n) => repo.updateExpense(x.id, { spent: n })} />
+                      </>
+                    )}
+                  </Row>
+                );
+              })}
 
             <Footer label="Total expenses" value={formatMain(t.expenses)} sub={t.impulse > 0 ? `incl. ${formatMain(t.impulse)} impulse 🔴` : undefined} />
           </SectionCard>
@@ -649,13 +905,15 @@ function SectionCard({ children }: { children: React.ReactNode }) {
   return <Card><CardContent className="divide-y p-2">{children}</CardContent></Card>;
 }
 
-function Row({ children, onDelete }: { children: React.ReactNode; onDelete: () => void }) {
+function Row({ children, onDelete, showDelete = true }: { children: React.ReactNode; onDelete: () => void; showDelete?: boolean }) {
   return (
     <div className="flex items-center gap-1.5 py-1 w-full">
       {children}
-      <button onClick={onDelete} className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-60 hover:bg-destructive/10 hover:text-destructive hover:opacity-100" title="Delete">
-        <Trash2 className="h-4 w-4" />
-      </button>
+      {showDelete && (
+        <button onClick={onDelete} className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-60 hover:bg-destructive/10 hover:text-destructive hover:opacity-100" title="Delete">
+          <Trash2 className="h-4 w-4" />
+        </button>
+      )}
     </div>
   );
 }
@@ -700,8 +958,16 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
   const [debtKind, setDebtKind] = React.useState<"C" | "D">("D");
   const [via, setVia] = React.useState("");
 
+  // States for Account & Envelope customization
+  const [accountKind, setAccountKind] = React.useState<"cash" | "mobile" | "dps">("cash");
+  const [color, setColor] = React.useState("blue");
+  const [emojiInput, setEmojiInput] = React.useState("");
+  const [monthlyDeposit, setMonthlyDeposit] = React.useState("");
+  const [tenure, setTenure] = React.useState("");
+
   function reset() {
     setName(""); setAmount(""); setDate(""); setNotes(""); setIsImpulse(false); setDebtKind("D"); setVia("");
+    setAccountKind("cash"); setColor("blue"); setEmojiInput(""); setMonthlyDeposit(""); setTenure("");
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -715,11 +981,31 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
     const targetMonthId = d ? await repo.getOrCreateMonthIdForDate(d, monthId) : monthId;
 
     if (tab === "accounts") {
-      await repo.addAccount(targetMonthId, { name, balance: amt, notes });
+      const isDps = accountKind === "dps";
+      await repo.addAccount(targetMonthId, { 
+        name, 
+        balance: amt, 
+        notes,
+        kind: accountKind,
+        emoji: emojiInput.trim() || "Wallet",
+        color: color,
+        monthlyDeposit: isDps ? (parseFloat(monthlyDeposit) || 0) : null,
+        tenure: isDps ? tenure : null,
+        group: isDps ? "DPS" : null
+      });
     } else if (tab === "income") {
       await repo.addIncome(targetMonthId, { source: name, received: amt, date: d, notes, via });
     } else if (tab === "expenses") {
-      await repo.addExpense(targetMonthId, { category: name, spent: amt, date: d, notes, isImpulse, via });
+      await repo.addExpense(targetMonthId, { 
+        category: name, 
+        spent: amt, 
+        date: d, 
+        notes, 
+        isImpulse, 
+        via,
+        color: color,
+        icon: emojiInput.trim() || "ShoppingCart"
+      });
     } else if (tab === "debt") {
       await repo.addDebt(targetMonthId, { person: name, amount: amt, date: d, description: notes, kind: debtKind });
     } else if (tab === "goals") {
@@ -773,6 +1059,102 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
               <Input id="entry-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={nameLabel} autoFocus />
             )}
           </div>
+
+          {tab === "accounts" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="account-kind">Account Type</Label>
+              <select
+                id="account-kind"
+                value={accountKind}
+                onChange={(e) => setAccountKind(e.target.value as any)}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                <option value="cash">Cash / Wallet</option>
+                <option value="mobile">Mobile / Bank</option>
+                <option value="dps">DPS (Deposit Scheme)</option>
+              </select>
+            </div>
+          )}
+
+          {tab === "accounts" && accountKind === "dps" && (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="monthly-deposit">Monthly Deposit Amount</Label>
+                <Input
+                  id="monthly-deposit"
+                  type="number"
+                  step="any"
+                  value={monthlyDeposit}
+                  onChange={(e) => setMonthlyDeposit(e.target.value)}
+                  placeholder="e.g. 5000"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="tenure">Tenure Duration</Label>
+                <Input
+                  id="tenure"
+                  value={tenure}
+                  onChange={(e) => setTenure(e.target.value)}
+                  placeholder="e.g. 3 years or 36 months"
+                />
+              </div>
+            </>
+          )}
+
+          {tab === "expenses" && (
+            /* Color selection circles */
+            <div className="space-y-2">
+              <Label>Color Theme</Label>
+              <div className="flex items-center gap-3 py-1">
+                {[
+                  { id: "blue", bg: "bg-blue-500", border: "ring-blue-500" },
+                  { id: "green", bg: "bg-emerald-500", border: "ring-emerald-500" },
+                  { id: "purple", bg: "bg-purple-500", border: "ring-purple-500" },
+                  { id: "teal", bg: "bg-teal-500", border: "ring-teal-500" },
+                  { id: "orange", bg: "bg-orange-500", border: "ring-orange-500" },
+                  { id: "pink", bg: "bg-pink-500", border: "ring-pink-500" },
+                  { id: "gray", bg: "bg-slate-500", border: "ring-slate-500" },
+                ].map((colorOpt) => (
+                  <button
+                    key={colorOpt.id}
+                    type="button"
+                    onClick={() => setColor(colorOpt.id)}
+                    className={`h-7 w-7 rounded-full ${colorOpt.bg} transition-all ${
+                      color === colorOpt.id 
+                        ? "scale-125 ring-2 ring-offset-2 ring-offset-background " + colorOpt.border 
+                        : "opacity-80 hover:opacity-100 hover:scale-110"
+                    }`}
+                    title={colorOpt.id}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {(tab === "accounts" || tab === "expenses") && (
+            /* Icon Selection */
+            <div className="space-y-2.5 pt-1">
+              <div className="flex items-center justify-between">
+                <Label>Icon / Emoji</Label>
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <span>Preview:</span>
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary font-normal text-xl leading-none">
+                    {getAccountIcon(emojiInput.trim() || (tab === "accounts" ? "Wallet" : "ShoppingCart"))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Custom Emoji Input */}
+              <Input
+                value={emojiInput}
+                onChange={(e) => setEmojiInput(e.target.value)}
+                placeholder="Type/paste custom emoji (e.g. 💳, 🏦, 🍔)"
+                className="text-sm"
+                maxLength={4}
+              />
+            </div>
+          )}
+
 
           {/* Amount */}
           <div className="space-y-1.5">

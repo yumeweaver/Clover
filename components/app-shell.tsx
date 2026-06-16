@@ -27,6 +27,7 @@ import { listMonths } from "@/lib/repo";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { triggerSync } from "@/lib/sync";
 import { getMeta } from "@/lib/db";
+import { UniversalSearch } from "@/components/universal-search";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, match: (p: string) => p === "/" || p.startsWith("/months") },
@@ -253,6 +254,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Dialog>
         </>
       )}
+
+      {/* Mobile Floating Action Button (FAB) for Search */}
+      <UniversalSearch variant="fab" showPlusButton={pathname !== "/" && latestMonth !== null} />
 
       {/* Mobile bottom nav */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 backdrop-blur md:hidden pb-safe">

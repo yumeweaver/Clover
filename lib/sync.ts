@@ -115,6 +115,16 @@ export async function syncData() {
         clean.color = clean.color || "";
         clean.icon = clean.icon || "";
       }
+      if (map.local === "accounts") {
+        const syncMeta: Record<string, string | null> = {};
+        if (clean.tenure) syncMeta.tenure = clean.tenure;
+        if (clean.color) syncMeta.color = clean.color;
+        if (Object.keys(syncMeta).length > 0) {
+          clean.notes = `__syncMeta__[${JSON.stringify(syncMeta)}]__ ${clean.notes || ""}`;
+        }
+        delete clean.tenure;
+        delete clean.color;
+      }
       return clean;
     });
 
@@ -184,6 +194,32 @@ export async function syncData() {
       // Skip sync-internal meta keys coming from another device
       if (map.local === "meta" && META_SYNC_BLACKLIST.has(r.key)) continue;
 
+      if (map.local === "accounts") {
+        const match = (localPayload.notes || "").match(/^__syncMeta__\[(.*?)\]__ (.*)$/);
+        if (match) {
+          try {
+            const meta = JSON.parse(match[1]);
+            localPayload.tenure = meta.tenure || null;
+            localPayload.color = meta.color || null;
+          } catch (_) {
+            localPayload.tenure = null;
+            localPayload.color = null;
+          }
+          localPayload.notes = match[2];
+        } else {
+          // Backward compatibility for old tenure format
+          const oldMatch = (localPayload.notes || "").match(/^__tenure__\[(.*?)\]__ (.*)$/);
+          if (oldMatch) {
+            localPayload.tenure = oldMatch[1] || null;
+            localPayload.notes = oldMatch[2];
+            localPayload.color = null;
+          } else {
+            localPayload.tenure = null;
+            localPayload.color = null;
+          }
+        }
+      }
+
       // Handle uniqueness constraint on "period" for months
       if (map.local === "months") {
         const existing = await db.months.where("period").equals(r.period).first();
@@ -214,7 +250,11 @@ export async function syncData() {
       const pkValue = (r as any)[map.pk];
       const localRow = await (db[map.local] as any).get(pkValue);
       if (!localRow || r.updatedAt > (localRow.updatedAt || 0)) {
-        toPut.push(localPayload);
+        if (map.local === "months") {
+          await db.months.put(localPayload);
+        } else {
+          toPut.push(localPayload);
+        }
       }
     }
 
