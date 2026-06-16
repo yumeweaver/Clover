@@ -111,8 +111,20 @@ export function Dashboard() {
           icon={<Wallet className="h-4 w-4" />}
           onClick={() => goToMonth(latest.month.period, "accounts")}
         />
-        <KpiCard label="Income" value={formatMain(t.income)} tone="positive" icon={<TrendingUp className="h-4 w-4" />} />
-        <KpiCard label="Expenses" value={formatMain(t.expenses)} tone="warning" icon={<TrendingDown className="h-4 w-4" />} />
+        <KpiCard
+          label="Income"
+          value={formatMain(t.income)}
+          tone="positive"
+          icon={<TrendingUp className="h-4 w-4" />}
+          onClick={() => goToMonth(latest.month.period, "income")}
+        />
+        <KpiCard
+          label="Expenses"
+          value={formatMain(t.expenses)}
+          tone="warning"
+          icon={<TrendingDown className="h-4 w-4" />}
+          onClick={() => goToMonth(latest.month.period, "expenses")}
+        />
         <KpiCard
           label="Net Savings"
           value={formatMain(t.net)}
