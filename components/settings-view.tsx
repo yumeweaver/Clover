@@ -230,7 +230,11 @@ export function SettingsView() {
     if (!confirm(confirmMsg)) return;
     try {
       await wipeAllData();
-      toast.success(isCloudConnected ? "All local and cloud data cleared" : "All local data cleared");
+      if (isCloudConnected) {
+        await supabase?.auth.signOut();
+        setSession(null);
+      }
+      toast.success(isCloudConnected ? "All local and cloud data cleared. Logged out." : "All local data cleared");
       router.push("/");
     } catch (err: any) {
       toast.error("Wipe failed", { description: err.message || JSON.stringify(err) || String(err) });
