@@ -277,7 +277,7 @@ export async function wipeAllData(): Promise<void> {
   // 1. Delete ALL remote data for this user (RLS ensures we only touch our own rows)
   const deleteRemote = async (table: string, pk: string) => {
     try {
-      const { error } = await supabase.from(table).delete().neq(pk, "_none_");
+      const { error } = await supabase!.from(table).delete().neq(pk, "_none_");
       if (error && !isTableMissing(error)) {
         console.warn(`[wipe] Failed to clear remote "${table}":`, error.message);
       }
