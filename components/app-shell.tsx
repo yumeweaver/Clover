@@ -121,6 +121,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Cross-tab wipe detection: poll localStorage every 2s as the reliable approach.
+  // The storage event is faster but can be missed in some Next.js SSR/hydration scenarios.
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    // Record the wipe timestamp this tab last saw (so we only react to NEW wipes)
+    let lastKnownWipe = localStorage.getItem("clover-wipe") ?? "0";
+
+    function checkWipe() {
+      const current = localStorage.getItem("clover-wipe") ?? "0";
+      if (current !== lastKnownWipe && current !== "0") {
+        window.location.href = "/";
+      }
+    }
+
+    // Faster path: storage event fires immediately when another tab writes
+    function onStorage(e: StorageEvent) {
+      if (e.key === "clover-wipe") {
+        window.location.href = "/";
+      }
+    }
+    window.addEventListener("storage", onStorage);
+
+    // Reliable fallback: poll every 2 seconds
+    const poll = setInterval(checkWipe, 2000);
+
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      clearInterval(poll);
+    };
+  }, []);
+
+  // Reactive IndexedDB wipe handler: if onboardingComplete becomes false (e.g. database cleared in another tab)
+  // and we are currently on a subpage, redirect to "/" immediately.
+  React.useEffect(() => {
+    if (mounted && onboardingComplete === false && pathname !== "/") {
+      window.location.href = "/";
+    }
+  }, [mounted, onboardingComplete, pathname]);
+
   // Use the real collapsed state only after mount; always expanded during SSR
   const isCollapsed = mounted && collapsed;
 

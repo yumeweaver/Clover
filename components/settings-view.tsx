@@ -70,7 +70,8 @@ export function SettingsView() {
       const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
         setSession(session);
         if (session) {
-          triggerSync().catch(() => {});
+          // Login triggers a full pull to recover all remote data
+          triggerSync(false).catch(() => {});
         }
       });
 
@@ -425,7 +426,7 @@ export function SettingsView() {
                     variant="outline"
                     onClick={async () => {
                       try {
-                        await triggerSync();
+                        await triggerSync(false);
                         toast.success("Database synced successfully");
                       } catch (err: any) {
                         toast.error("Sync failed", { description: err.message || String(err) });

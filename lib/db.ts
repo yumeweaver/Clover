@@ -263,6 +263,11 @@ export async function importBackup(backup: Backup, mode: "replace" | "merge" = "
       db.smileyLog.bulkPut(backup.smileyLog ?? []),
       db.meta.bulkPut(backup.meta ?? []),
     ]);
+
+    // Ensure sync timestamps are reset to 0 after import to force a full sync
+    await db.meta.put({ key: "lastSyncedAt", value: 0, updatedAt: Date.now() });
+    await db.meta.put({ key: "lastSyncedAt_push", value: 0, updatedAt: Date.now() });
+    await db.meta.put({ key: "lastSyncedAt_pull", value: 0, updatedAt: Date.now() });
   });
 }
 

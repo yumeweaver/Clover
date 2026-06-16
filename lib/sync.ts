@@ -83,7 +83,7 @@ function formatError(err: any): string {
 
 /* ───────────────────── Core Sync ───────────────────── */
 
-export async function syncData() {
+export async function syncData(fullPull = false) {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error("Supabase is not configured.");
   }
@@ -94,7 +94,8 @@ export async function syncData() {
 
   const userId = session.user.id;
   const lastPush = await getMeta<number>("lastSyncedAt_push", 0);
-  const lastPull = await getMeta<number>("lastSyncedAt_pull", 0);
+  // fullPull=true forces pulling ALL remote rows (ignores lastPull cursor)
+  const lastPull = fullPull ? 0 : await getMeta<number>("lastSyncedAt_pull", 0);
   const syncTime = Date.now();
 
   // ───── Step 1: Push local changes ─────
@@ -140,17 +141,21 @@ export async function syncData() {
       return clean;
     });
 
+    // meta table has a composite PK (userId, key) — must specify both columns for upsert conflict resolution
+    const onConflictKey = map.local === "meta" ? "userId,key" : map.pk;
     const { error } = await supabase
       .from(map.remote)
-      .upsert(payload, { onConflict: map.pk });
+      .upsert(payload, { onConflict: onConflictKey });
 
     if (error) {
+      console.error(`[sync] PUSH ${map.local} FAILED:`, error);
       throw error;
     }
   }
 
   // ───── Step 2: Push local deletions ─────
   const localDeletions = await db.deletions.toArray();
+
   if (localDeletions.length > 0) {
     // 2a. Upsert tombstones to remote deletions table
     const tombPayload = localDeletions.map((d) => ({
@@ -192,6 +197,7 @@ export async function syncData() {
       .gt("updatedAt", lastPull);
 
     if (error) {
+      console.error(`[sync] PULL ${map.local} FAILED:`, error);
       throw error;
     }
 
@@ -321,7 +327,9 @@ export async function syncData() {
 
   // ───── Step 5: Update sync timestamps ─────
   await setMeta("lastSyncedAt_push", syncTime);
-  await setMeta("lastSyncedAt_pull", Math.max(lastPull, syncTime - 5000));
+  // Store actual syncTime as lastPull cursor so next incremental pull only fetches newer rows.
+  // We subtract a 10s safety margin to avoid missing rows written concurrently.
+  await setMeta("lastSyncedAt_pull", syncTime - 10_000);
   await setMeta("lastSyncedAt", syncTime);
 }
 
@@ -334,32 +342,29 @@ export async function syncData() {
  * on their next full sync (lastSyncedAt is reset to 0).
  */
 export async function wipeAllData(): Promise<void> {
-  if (!isSupabaseConfigured || !supabase) {
-    // Local-only wipe
-    await Promise.all(db.tables.map((t) => t.clear()));
-    return;
-  }
-
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) {
-    await Promise.all(db.tables.map((t) => t.clear()));
-    return;
-  }
-
-  // 1. Delete ALL remote data for this user (RLS ensures we only touch our own rows)
-  const deleteRemote = async (table: string, pk: string) => {
+  // 1. Delete ALL remote data for this user if cloud-connected (RLS ensures we only touch our own rows)
+  if (isSupabaseConfigured && supabase) {
     try {
-      const { error } = await supabase!.from(table).delete().neq(pk, "_none_");
-      if (error && !isTableMissing(error)) {
-        console.warn(`[wipe] Failed to clear remote "${table}":`, error.message);
-      }
-    } catch (_) {}
-  };
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        const deleteRemote = async (table: string, pk: string) => {
+          try {
+            const { error } = await supabase!.from(table).delete().neq(pk, "_none_");
+            if (error && !isTableMissing(error)) {
+              console.warn(`[wipe] Failed to clear remote "${table}":`, error.message);
+            }
+          } catch (_) {}
+        };
 
-  await Promise.all([
-    ...TABLE_MAPPINGS.map((m) => deleteRemote(m.remote, m.pk)),
-    deleteRemote("deletions", "id"), // also clear old tombstones
-  ]);
+        await Promise.all([
+          ...TABLE_MAPPINGS.map((m) => deleteRemote(m.remote, m.pk)),
+          deleteRemote("deletions", "id"), // also clear old tombstones
+        ]);
+      }
+    } catch (err) {
+      console.warn("[wipe] Failed to clear remote data:", err);
+    }
+  }
 
   // 2. Wipe ALL local tables (including meta and deletions)
   await Promise.all(db.tables.map((t) => t.clear()));
@@ -368,6 +373,13 @@ export async function wipeAllData(): Promise<void> {
   await setMeta("lastSyncedAt", 0);
   await setMeta("lastSyncedAt_push", 0);
   await setMeta("lastSyncedAt_pull", 0);
+
+  // 4. Notify all other open tabs via localStorage (fires the 'storage' event in other tabs)
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem("clover-wipe", String(Date.now()));
+    } catch (_) {}
+  }
 }
 
 /* ───────────────────── Public API ───────────────────── */
@@ -376,22 +388,33 @@ let isSyncing = false;
 
 import { toast } from "sonner";
 
-export async function triggerSync() {
+export async function triggerSync(silent = true) {
   if (isSyncing) return;
-  if (!isSupabaseConfigured || !supabase) return;
+  if (!isSupabaseConfigured || !supabase) {
+    if (silent) return;
+    throw new Error("Supabase is not configured.");
+  }
 
+  let session;
   try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return;
-  } catch (_) {
-    return;
+    const res = await supabase.auth.getSession();
+    session = res.data.session;
+  } catch (err) {
+    if (silent) return;
+    throw err;
+  }
+
+  if (!session) {
+    if (silent) return;
+    throw new Error("You must be logged in to sync.");
   }
 
   isSyncing = true;
   updateSyncState({ status: "syncing", error: null });
 
   try {
-    await syncData();
+    // Manual triggers (silent=false) always do a full pull to recover any remote data the cursor missed
+    await syncData(!silent);
     const lastSync = await getMeta<number>("lastSyncedAt", 0);
     updateSyncState({ status: "idle", lastSyncedAt: lastSync, error: null });
   } catch (err: any) {
