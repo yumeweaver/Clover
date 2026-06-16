@@ -185,7 +185,9 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
       <Card className="w-full max-w-md border-none shadow-2xl bg-card/80 backdrop-blur-xl">
         <CardHeader className="text-center space-y-2 pb-6">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-4xl">
-            {step.includes('cloud') ? '☁️' : step === 'local_restore_choice' ? '🔄' : '👋'}
+            {step.includes('cloud') ? '☁️' : step === 'local_restore_choice' ? '🔄' : (
+              <img src="/icon.png" alt="Clover Logo" className="h-10 w-10 object-contain" />
+            )}
           </div>
           <CardTitle className="text-3xl font-bold tracking-tight">{title}</CardTitle>
           <CardDescription className="text-base">{description}</CardDescription>
