@@ -164,6 +164,7 @@ export function BudgetManager() {
     budgeted: number;
     spent: number;
     color?: string;
+    icon?: string;
     expenseIds: string[];
   }>();
 
@@ -178,12 +179,16 @@ export function BudgetManager() {
       if (!existing.color && exp.color) {
         existing.color = exp.color;
       }
+      if (!existing.icon && exp.icon) {
+        existing.icon = exp.icon;
+      }
     } else {
       envelopeMap.set(cat, {
         category: cat,
         budgeted: exp.budgeted || 0,
         spent: exp.spent || 0,
         color: exp.color,
+        icon: exp.icon,
         expenseIds: [exp.id],
       });
     }
