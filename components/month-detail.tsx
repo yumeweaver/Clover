@@ -16,6 +16,13 @@ import { monthTotals } from "@/lib/calc";
 import { periodLabel } from "@/lib/utils";
 import { useCurrency } from "@/hooks/use-currency";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  NetSavingsChart,
+  IncomeExpenseChart,
+  ImpulseChart,
+  BalanceChart,
+} from "@/components/charts";
+import { UniversalSearch } from "@/components/universal-search";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -232,6 +239,7 @@ export function MonthDetail({ period }: { period: string }) {
             </Link>
           </Button>
         </div>
+        <UniversalSearch />
       </div>
 
       {/* Summary strip */}

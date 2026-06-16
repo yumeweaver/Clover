@@ -1,0 +1,160 @@
+"use client";
+
+import * as React from "react";
+import { Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { useCurrency } from "@/hooks/use-currency";
+import { CalendarEntryType, getCalendarEntries } from "@/lib/repo";
+import { listMonths } from "@/lib/repo";
+
+export function UniversalSearch() {
+  const [open, setOpen] = React.useState(false);
+  const [query, setQuery] = React.useState("");
+  const [filter, setFilter] = React.useState<"all" | CalendarEntryType>("all");
+  const [results, setResults] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(false);
+  const { formatMain } = useCurrency();
+
+  // Load and search entries when query or filter changes
+  React.useEffect(() => {
+    if (!open) return;
+    
+    const delayDebounceFn = setTimeout(async () => {
+      if (query.length < 2 && filter === "all") {
+        setResults([]);
+        return;
+      }
+      
+      setLoading(true);
+      try {
+        const months = await listMonths();
+        let allEntries: any[] = [];
+        
+        // Fetch entries for all months
+        for (const m of months) {
+          const yy = Number(m.period.slice(0, 2));
+          const mm = Number(m.period.slice(2, 4));
+          const year = 2000 + yy;
+          const entries = await getCalendarEntries(year, mm);
+          allEntries = allEntries.concat(entries);
+        }
+        
+        const lowerQuery = query.toLowerCase();
+        
+        const filtered = allEntries.filter(entry => {
+          if (filter !== "all" && entry.type !== filter) return false;
+          if (query.length < 2) return true; // If just filtering by type without query
+          
+          return (
+            (entry.label && entry.label.toLowerCase().includes(lowerQuery)) ||
+            (entry.notes && entry.notes.toLowerCase().includes(lowerQuery)) ||
+            (entry.amount && String(entry.amount).includes(lowerQuery))
+          );
+        });
+        
+        setResults(filtered.slice(0, 50)); // Limit to 50 results
+      } catch (err) {
+        console.error("Search failed", err);
+      } finally {
+        setLoading(false);
+      }
+    }, 300);
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [query, filter, open]);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="icon" className="absolute right-0" title="Universal Search">
+          <Search className="h-4 w-4 text-muted-foreground hover:text-foreground transition-colors" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-lg overflow-hidden flex flex-col max-h-[85vh]">
+        <DialogHeader>
+          <DialogTitle>Universal Search</DialogTitle>
+        </DialogHeader>
+        
+        <div className="space-y-4 pt-2">
+          <div className="relative">
+            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by name, category, or amount..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="pl-9 h-10"
+              autoFocus
+            />
+          </div>
+          
+          <div className="flex gap-2 pb-2 overflow-x-auto scrollbar-none">
+            {(["all", "income", "expense", "debt"] as const).map((f) => (
+              <Badge
+                key={f}
+                variant={filter === f ? "default" : "outline"}
+                className="cursor-pointer capitalize px-3 py-1"
+                onClick={() => setFilter(f)}
+              >
+                {f}
+              </Badge>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto min-h-[300px] border rounded-md">
+          {loading ? (
+            <div className="flex justify-center items-center h-full text-muted-foreground">
+              Searching...
+            </div>
+          ) : results.length > 0 ? (
+            <div className="flex flex-col divide-y">
+              {results.map((r, i) => (
+                <button
+                  key={`${r.id}-${i}`}
+                  className="flex flex-col items-start p-3 hover:bg-muted/50 text-left transition-colors"
+                  onClick={() => {
+                    setOpen(false);
+                    // Map type to the correct tab name
+                    const tab = r.type === "expense" ? "expenses" : r.type;
+                    window.location.href = `/months/${r.monthPeriod}?tab=${tab}`;
+                  }}
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <span className="font-medium text-sm">{r.label || "Unnamed"}</span>
+                    <span className={`text-sm font-medium ${
+                      r.type === "income" ? "text-[hsl(var(--success))]" : 
+                      r.type === "expense" ? "text-[hsl(var(--warning))]" : 
+                      r.type === "debt" && r.debtKind === "D" ? "text-destructive" : 
+                      "text-[hsl(var(--success))]"
+                    }`}>
+                      {r.type === "expense" ? "-" : r.type === "debt" && r.debtKind === "D" ? "-" : "+"}{formatMain(r.amount)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between w-full mt-1">
+                    <span className="text-xs text-muted-foreground line-clamp-1">
+                      {r.notes || <span className="italic">No notes</span>}
+                    </span>
+                    <Badge variant="secondary" className="text-[10px] uppercase ml-2 shrink-0">
+                      {r.type} • {r.date ? r.date.slice(5) : "No Date"}
+                    </Badge>
+                  </div>
+                </button>
+              ))}
+            </div>
+          ) : query.length >= 2 || filter !== "all" ? (
+            <div className="flex justify-center items-center h-full text-muted-foreground">
+              No results found.
+            </div>
+          ) : (
+            <div className="flex justify-center items-center h-full text-muted-foreground">
+              Type at least 2 characters to search.
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
