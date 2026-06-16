@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
@@ -35,6 +36,7 @@ import { subscribeToSync, triggerSync, wipeAllData, type SyncState } from "@/lib
 import { type Session } from "@supabase/supabase-js";
 
 export function SettingsView() {
+  const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
   
@@ -166,10 +168,10 @@ export function SettingsView() {
         }
         throw error;
       }
-      
       await wipeAllData();
       toast.success("Account deleted successfully.");
       setSession(null);
+      router.push("/");
     } catch (err: any) {
       toast.error("Failed to delete account", { description: err.message || String(err) });
     } finally {
@@ -226,10 +228,10 @@ export function SettingsView() {
       : "Delete ALL local data? Export a backup first if unsure. This cannot be undone.";
 
     if (!confirm(confirmMsg)) return;
-
     try {
       await wipeAllData();
       toast.success(isCloudConnected ? "All local and cloud data cleared" : "All local data cleared");
+      router.push("/");
     } catch (err: any) {
       toast.error("Wipe failed", { description: err.message || JSON.stringify(err) || String(err) });
     }
