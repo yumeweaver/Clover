@@ -44,11 +44,11 @@ export const colorThemes: Record<string, { bg: string; text: string; ring: strin
 export const lucideIconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   Wallet, Banknote, Landmark, Smartphone, PiggyBank,
   Percent, TrendingUp, Handshake, Target, StickyNote, Rocket,
-  CircleDollarSign
+  CircleDollarSign, ShoppingCart
 };
 
 export function getAccountIcon(iconName?: string | null) {
-  if (!iconName) return <Wallet className="h-4 w-4" />;
+  if (!iconName) return <span className="text-base shrink-0 font-normal leading-none">💳</span>;
   if (!lucideIconMap[iconName]) {
     return <span className="text-base shrink-0 font-normal leading-none">{iconName}</span>;
   }
@@ -84,14 +84,14 @@ export function MonthDetail({ period }: { period: string }) {
   const [editingAccountId, setEditingAccountId] = React.useState<string | null>(null);
   const [editName, setEditName] = React.useState("");
   const [editColor, setEditColor] = React.useState("blue");
-  const [editIcon, setEditIcon] = React.useState("Wallet");
+  const [editIcon, setEditIcon] = React.useState("💳");
   const [editEmojiInput, setEditEmojiInput] = React.useState("");
 
   // States for inline editing of expenses/envelopes
   const [editingExpenseId, setEditingExpenseId] = React.useState<string | null>(null);
   const [editExpenseName, setEditExpenseName] = React.useState("");
   const [editExpenseColor, setEditExpenseColor] = React.useState("blue");
-  const [editExpenseIcon, setEditExpenseIcon] = React.useState("ShoppingCart");
+  const [editExpenseIcon, setEditExpenseIcon] = React.useState("🛒");
   const [editExpenseEmojiInput, setEditExpenseEmojiInput] = React.useState("");
 
   // Monitor tab list scrolling to toggle navigation arrows dynamically
@@ -377,7 +377,7 @@ export function MonthDetail({ period }: { period: string }) {
                             if (val.trim()) {
                               setEditIcon(val.trim());
                             } else {
-                              setEditIcon("Wallet");
+                              setEditIcon("💳");
                             }
                           }}
                           placeholder=""
@@ -435,7 +435,7 @@ export function MonthDetail({ period }: { period: string }) {
                         className="flex-grow flex items-center gap-2 min-w-0 hover:opacity-80 transition-opacity text-foreground"
                       >
                         <div className="p-1.5 rounded-lg shrink-0 bg-primary/10 text-primary" title="Account Icon">
-                          {getAccountIcon(a.emoji || "Wallet")}
+                          {getAccountIcon(a.emoji || "💳")}
                         </div>
                         <div className="flex flex-col min-w-0 items-start">
                           <span className="font-medium text-sm truncate w-full text-left">{a.name}</span>
@@ -451,7 +451,7 @@ export function MonthDetail({ period }: { period: string }) {
                         onClick={() => {
                           setEditingAccountId(a.id);
                           setEditName(a.name);
-                          setEditIcon(a.emoji || "Wallet");
+                          setEditIcon(a.emoji || "💳");
                           setEditEmojiInput(lucideIconMap[a.emoji || ""] ? "" : (a.emoji || ""));
                         }}
                         className="shrink-0 p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
@@ -556,7 +556,7 @@ export function MonthDetail({ period }: { period: string }) {
                                   if (val.trim()) {
                                     setEditExpenseIcon(val.trim());
                                   } else {
-                                    setEditExpenseIcon("ShoppingCart");
+                                    setEditExpenseIcon("🛒");
                                   }
                                 }}
                                 placeholder=""
@@ -653,7 +653,7 @@ export function MonthDetail({ period }: { period: string }) {
                           const c = x.color && colorThemes[x.color] ? colorThemes[x.color] : colorThemes.blue;
                           return (
                             <div className={`p-1.5 rounded-lg shrink-0 ${c.bg} ${c.text}`} title="Envelope Icon">
-                              {getAccountIcon(x.icon || "ShoppingCart")}
+                              {getAccountIcon(x.icon || "🛒")}
                             </div>
                           );
                         })()}
@@ -663,7 +663,7 @@ export function MonthDetail({ period }: { period: string }) {
                             setEditingExpenseId(x.id);
                             setEditExpenseName(x.category);
                             setEditExpenseColor(x.color || "blue");
-                            setEditExpenseIcon(x.icon || "ShoppingCart");
+                            setEditExpenseIcon(x.icon || "🛒");
                             setEditExpenseEmojiInput(lucideIconMap[x.icon || ""] ? "" : (x.icon || ""));
                           }}
                           className="shrink-0 p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
@@ -987,7 +987,7 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
         balance: amt, 
         notes,
         kind: accountKind,
-        emoji: emojiInput.trim() || "Wallet",
+        emoji: emojiInput.trim() || "💳",
         color: color,
         monthlyDeposit: isDps ? (parseFloat(monthlyDeposit) || 0) : null,
         tenure: isDps ? tenure : null,
@@ -1004,7 +1004,7 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
         isImpulse, 
         via,
         color: color,
-        icon: emojiInput.trim() || "ShoppingCart"
+        icon: emojiInput.trim() || "🛒"
       });
     } else if (tab === "debt") {
       await repo.addDebt(targetMonthId, { person: name, amount: amt, date: d, description: notes, kind: debtKind });
@@ -1139,7 +1139,7 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <span>Preview:</span>
                   <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary font-normal text-xl leading-none">
-                    {getAccountIcon(emojiInput.trim() || (tab === "accounts" ? "Wallet" : "ShoppingCart"))}
+                    {getAccountIcon(emojiInput.trim() || (tab === "accounts" ? "💳" : "🛒"))}
                   </div>
                 </div>
               </div>
