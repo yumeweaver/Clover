@@ -33,7 +33,7 @@ const NAV = [
   { href: "/settings", label: "Settings", icon: Settings, match: (p: string) => p.startsWith("/settings") },
 ];
 
-const STORAGE_KEY = "journey-sidebar-collapsed";
+const STORAGE_KEY = "clover-sidebar-collapsed";
 
 function ThemeToggle({ collapsed, className }: { collapsed?: boolean; className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
@@ -108,11 +108,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           isCollapsed ? "justify-center px-3" : "px-6",
         )}>
           {isCollapsed ? (
-            <span className="text-2xl" title="Journey">🤑</span>
+            <span className="text-2xl" title="Clover">🤑</span>
           ) : (
             <div className="flex items-center gap-2">
               <span className="text-2xl">🤑</span>
-              <span className="font-semibold tracking-tight">Journey</span>
+              <span className="font-semibold tracking-tight">Clover</span>
             </div>
           )}
         </div>
