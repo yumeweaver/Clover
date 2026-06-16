@@ -22,7 +22,7 @@ import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { KpiCard } from "@/components/kpi-card";
-import { ImportControl } from "@/components/import-control";
+import { UniversalSearch } from "@/components/universal-search";
 import {
   NetSavingsChart,
   IncomeExpenseChart,
@@ -117,11 +117,14 @@ export function Dashboard() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-4 md:p-6">
-      <header className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
-          <LayoutDashboard className="h-5 w-5" />
+      <header className="relative flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
+            <LayoutDashboard className="h-5 w-5" />
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight">{userName ? `Welcome, ${userName}` : "Dashboard"}</h1>
         </div>
-        <h1 className="text-2xl font-bold tracking-tight">{userName ? `Welcome, ${userName}` : "Dashboard"}</h1>
+        <UniversalSearch />
       </header>
 
       {/* KPIs */}
@@ -256,7 +259,7 @@ export function Dashboard() {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle className="text-base">Smiley Goal</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Goal</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <div className="flex items-end justify-between">
               <span className="text-2xl font-bold tabular-nums">{formatGoal(smileySaved)}</span>
@@ -402,28 +405,23 @@ function EmptyState() {
 
   return (
     <div className="flex min-h-[80vh] items-center justify-center p-4">
-      <Card className="w-full max-w-xl border-none shadow-2xl bg-card/80 backdrop-blur-xl animate-in fade-in slide-in-from-bottom-4">
+      <Card className="w-full max-w-md border-none shadow-2xl bg-card/80 backdrop-blur-xl animate-in fade-in slide-in-from-bottom-4">
         <CardHeader className="text-center space-y-2 pb-6">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-4xl">
             🎉
           </div>
           <CardTitle className="text-3xl font-bold tracking-tight">You're all set!</CardTitle>
           <CardDescription className="text-base">
-            How would you like to start your Clover experience?
+            Create a month to start planning and tracking your finances.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="grid w-full gap-4 sm:grid-cols-2">
-        {/* Create New Month */}
-        <Card className="text-left">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <CalendarPlus className="h-5 w-5 text-primary" />
+        <CardContent className="space-y-4">
+          <div className="space-y-4 rounded-xl border border-border p-6 bg-card/50 text-left">
+            <div className="flex items-center gap-2 font-semibold text-lg text-primary">
+              <CalendarPlus className="h-5 w-5" />
               Create New Month
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">
+            </div>
+            <p className="text-xs text-muted-foreground">
               Start fresh with an empty month to fill in manually.
             </p>
             <div className="flex gap-2">
@@ -450,29 +448,6 @@ function EmptyState() {
               {creating ? <Plus className="animate-spin" /> : <Plus />}
               Create {MONTHS[selectedMonth - 1]} {selectedYear}
             </Button>
-          </CardContent>
-        </Card>
-
-        {/* Import Obsidian Files */}
-        <Card className="text-left">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <span className="text-lg">📝</span>
-              Import Obsidian Files
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Import your existing{" "}
-              <code className="rounded bg-muted px-1 py-0.5 text-xs">YYMM Month.md</code> and{" "}
-              <code className="rounded bg-muted px-1 py-0.5 text-xs">Smiley.md</code> files.
-            </p>
-            <ImportControl label="Import your files" />
-            <p className="text-xs text-muted-foreground">
-              Tip: select all the <code>.md</code> files at once.
-            </p>
-          </CardContent>
-        </Card>
           </div>
         </CardContent>
       </Card>

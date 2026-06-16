@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { getMonthBundle, bundleToMonth } from "@/lib/repo";
 import * as repo from "@/lib/repo";
+import { db } from "@/lib/db";
 import { monthTotals } from "@/lib/calc";
 import { periodLabel } from "@/lib/utils";
 import { useCurrency } from "@/hooks/use-currency";
@@ -98,33 +99,83 @@ export function MonthDetail({ period }: { period: string }) {
   const [settleDialogOpen, setSettleDialogOpen] = React.useState(false);
   const [activeSettleDebt, setActiveSettleDebt] = React.useState<any | null>(null);
 
-  const handleDebtCheckChange = (d: any, checked: boolean) => {
+  const handleDebtCheckChange = async (d: any, checked: boolean) => {
     if (checked) {
       setActiveSettleDebt(d);
       setSettleDialogOpen(true);
     } else {
-      repo.updateDebt(d.id, { checked: false });
+      try {
+        // Retrieve latest debt state
+        const latestDebt = await db.debts.get(d.id);
+        if (latestDebt && latestDebt.checked) {
+          const { settledAccountId, settledTransactionId, settledTransactionType } = latestDebt;
+
+          // 1. Mark the registered transaction as undone (set amount to 0, add notes & prefix source/category)
+          if (settledTransactionId && settledTransactionType) {
+            const currentDate = new Date().toISOString().split('T')[0];
+            if (settledTransactionType === "income") {
+              const tx = await db.incomes.get(settledTransactionId);
+              if (tx) {
+                await repo.updateIncome(settledTransactionId, {
+                  received: 0,
+                  source: tx.source.startsWith("[Undone]") ? tx.source : `[Undone] ${tx.source}`,
+                  notes: tx.notes ? `${tx.notes}\n(Undone on ${currentDate})` : `Undone on ${currentDate}`
+                });
+              }
+            } else if (settledTransactionType === "expense") {
+              const tx = await db.expenses.get(settledTransactionId);
+              if (tx) {
+                await repo.updateExpense(settledTransactionId, {
+                  spent: 0,
+                  category: tx.category.startsWith("[Undone]") ? tx.category : `[Undone] ${tx.category}`,
+                  notes: tx.notes ? `${tx.notes}\n(Undone on ${currentDate})` : `Undone on ${currentDate}`
+                });
+              }
+            }
+          }
+
+          // 2. Undo account balance adjustment
+          if (settledAccountId) {
+            const acc = await db.accounts.get(settledAccountId);
+            if (acc) {
+              // If it was They owe me (D), checking added money, so unchecking subtracts it.
+              // If it was I owe them (C), checking subtracted money, so unchecking adds it back.
+              const undoAdjustment = d.kind === "D" ? -d.amount : d.amount;
+              await repo.updateAccount(acc.id, { balance: (acc.balance || 0) + undoAdjustment });
+            }
+          }
+        }
+      } catch (err) {
+        console.error("Failed to undo debt settlement", err);
+      }
+
+      await repo.updateDebt(d.id, {
+        checked: false,
+        settledAccountId: null,
+        settledTransactionId: null,
+        settledTransactionType: null
+      });
     }
   };
 
   const confirmSettleDebt = async (accountId: string) => {
-    if (!activeSettleDebt) return;
+    if (!activeSettleDebt || !bundle) return;
     const debt = activeSettleDebt;
     const acc = bundle.accounts.find(a => a.id === accountId);
     if (acc) {
-      const adjustment = debt.kind === "D" ? (debt.amount || 0) : -(debt.amount || 0);
-      
-      // Update account balance
-      await repo.updateAccount(acc.id, { balance: (acc.balance || 0) + adjustment });
-      
       // Default to current date if debt date is not specified
       const currentDate = new Date().toISOString().split('T')[0];
       const transactionDate = debt.date || currentDate;
 
+      let txId = "";
+      let txType: "income" | "expense" = "income";
+
       // Register the transaction record in incomes or expenses
+      // Note: repo.addIncome/repo.addExpense automatically updates account balance when via matches
       if (debt.kind === "D") {
         // Receivable settled = Income
-        await repo.addIncome(debt.monthId, {
+        txType = "income";
+        txId = await repo.addIncome(debt.monthId, {
           source: `Settled: ${debt.person}`,
           received: debt.amount || 0,
           date: transactionDate,
@@ -133,7 +184,8 @@ export function MonthDetail({ period }: { period: string }) {
         });
       } else {
         // Payable settled = Expense
-        await repo.addExpense(debt.monthId, {
+        txType = "expense";
+        txId = await repo.addExpense(debt.monthId, {
           category: `Settled: ${debt.person}`,
           spent: debt.amount || 0,
           date: transactionDate,
@@ -145,8 +197,13 @@ export function MonthDetail({ period }: { period: string }) {
         });
       }
 
-      // Mark the debt as checked
-      await repo.updateDebt(debt.id, { checked: true });
+      // Mark the debt as checked and save settlement references
+      await repo.updateDebt(debt.id, {
+        checked: true,
+        settledAccountId: acc.id,
+        settledTransactionId: txId,
+        settledTransactionType: txType
+      });
     }
     setSettleDialogOpen(false);
     setActiveSettleDebt(null);
@@ -759,8 +816,8 @@ export function MonthDetail({ period }: { period: string }) {
           {(() => {
             const theyOweMe = bundle.debts.filter((d) => d.kind === "D");
             const iOweThem = bundle.debts.filter((d) => d.kind === "C");
-            const totalReceivable = theyOweMe.reduce((sum, d) => sum + (d.amount || 0), 0);
-            const totalPayable = iOweThem.reduce((sum, d) => sum + (d.amount || 0), 0);
+            const totalReceivable = theyOweMe.reduce((sum, d) => sum + (d.checked ? 0 : (d.amount || 0)), 0);
+            const totalPayable = iOweThem.reduce((sum, d) => sum + (d.checked ? 0 : (d.amount || 0)), 0);
 
             return (
               <>

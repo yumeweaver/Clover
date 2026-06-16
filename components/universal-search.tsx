@@ -98,8 +98,8 @@ export function UniversalSearch({
             <Search className="h-6 w-6" />
           </button>
         ) : (
-          <Button variant="ghost" size="icon" className="absolute right-0 hidden md:inline-flex" title="Universal Search">
-            <Search className="h-4 w-4 text-muted-foreground hover:text-foreground transition-colors" />
+          <Button variant="ghost" size="icon" className="absolute right-0 inline-flex" title="Universal Search">
+            <Search className="h-5 w-5 md:h-4 md:w-4 text-muted-foreground hover:text-foreground transition-colors" />
           </Button>
         )}
       </DialogTrigger>

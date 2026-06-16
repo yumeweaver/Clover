@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Check, Plus, RefreshCw, Trash2, Loader2, Pencil, PiggyBank } from "lucide-react";
+import { Check, Plus, RefreshCw, Trash2, Loader2, Pencil, Target } from "lucide-react";
 import { toast } from "sonner";
 import {
   getSmileyLog,
@@ -17,14 +17,13 @@ import { getMeta, setMeta } from "@/lib/db";
 import { refreshRate } from "@/lib/fx";
 import { queueSync } from "@/lib/sync";
 import { cn } from "@/lib/utils";
-import { useCurrency } from "@/hooks/use-currency";
+import { useCurrency, formatCurrency } from "@/hooks/use-currency";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { EditableText, EditableAmount } from "@/components/editable";
-import { ImportControl } from "@/components/import-control";
 
 interface MicroGoal {
   amount: number;
@@ -39,9 +38,30 @@ export function SmileyTracker() {
   const rate = useLiveQuery(() => getMeta<number>("exchangeRate", 1), [], 1);
   const micro = useLiveQuery(() => getMeta<MicroGoal[]>("smileyMicroGoals", []), [], []);
   const auto = useLiveQuery(() => getMeta<boolean>("smileyAuto", true), [], true);
+
+  const main = useLiveQuery(() => getMeta<string>("mainCurrency", "BDT"), [], undefined);
+  const goalCurr = useLiveQuery(() => getMeta<string>("goalCurrency", "USD"), [], undefined);
   const [fetching, setFetching] = React.useState(false);
 
-  if (bundles === undefined || manualLog === undefined || goal === undefined) {
+  const updateRate = React.useCallback(async () => {
+    if (!main || !goalCurr) return;
+    setFetching(true);
+    try {
+      const r = await refreshRate(main, goalCurr);
+      toast.success(`Rate updated: ${formatCurrency(r, main)} / 1 ${goalCurr}`);
+      queueSync();
+    } catch {
+      toast.error("Couldn't fetch live rate", { description: "Using your saved rate. Check your connection." });
+    } finally {
+      setFetching(false);
+    }
+  }, [main, goalCurr]);
+
+  React.useEffect(() => {
+    updateRate();
+  }, [updateRate]);
+
+  if (bundles === undefined || manualLog === undefined || goal === undefined || main === undefined || goalCurr === undefined) {
     return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
   }
 
@@ -65,7 +85,7 @@ export function SmileyTracker() {
     return (
       <div className="mx-auto max-w-md p-6 text-center space-y-6 mt-12">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <PiggyBank className="h-8 w-8" />
+          <Target className="h-8 w-8" />
         </div>
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Set your Savings Goal</h1>
@@ -106,26 +126,15 @@ export function SmileyTracker() {
   const remaining = Math.max(0, goal - saved);
   const pct = goal > 0 ? Math.min(100, (saved / goal) * 100) : 0;
 
-  async function updateRate() {
-    setFetching(true);
-    try {
-      const r = await refreshRate(mainCurrency, goalCurrency);
-      toast.success(`Rate updated: ${formatMain(r)} / 1 ${goalCurrency}`);
-      queueSync();
-    } catch {
-      toast.error("Couldn't fetch live rate", { description: "Using your saved rate. Check your connection." });
-    } finally {
-      setFetching(false);
-    }
-  }
+
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-6">
       <header className="flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
-          <PiggyBank className="h-5 w-5" />
+          <Target className="h-5 w-5" />
         </div>
-        <h1 className="text-2xl font-bold tracking-tight">Savings Tracker</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Goal</h1>
       </header>
 
       {/* Goal progress */}
@@ -272,7 +281,7 @@ export function SmileyTracker() {
 
       {bundles.length === 0 && auto && (
         <p className="text-center text-sm text-muted-foreground">
-          No months yet. <span className="inline-block align-middle"><ImportControl label="Import your files" variant="outline" /></span>
+          No months yet. Add a month to get started.
         </p>
       )}
     </div>

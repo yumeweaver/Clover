@@ -79,6 +79,9 @@ export interface DebtRow {
   description: string;
   sort: number;
   updatedAt: number;
+  settledAccountId?: string | null;
+  settledTransactionId?: string | null;
+  settledTransactionType?: "income" | "expense" | null;
 }
 
 export interface SavingsGoalRow {

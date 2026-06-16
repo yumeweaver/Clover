@@ -125,6 +125,18 @@ export async function syncData() {
         delete clean.tenure;
         delete clean.color;
       }
+      if (map.local === "debts") {
+        const syncMeta: Record<string, string | null> = {};
+        if (clean.settledAccountId) syncMeta.settledAccountId = clean.settledAccountId;
+        if (clean.settledTransactionId) syncMeta.settledTransactionId = clean.settledTransactionId;
+        if (clean.settledTransactionType) syncMeta.settledTransactionType = clean.settledTransactionType;
+        if (Object.keys(syncMeta).length > 0) {
+          clean.description = `__syncMeta__[${JSON.stringify(syncMeta)}]__ ${clean.description || ""}`;
+        }
+        delete clean.settledAccountId;
+        delete clean.settledTransactionId;
+        delete clean.settledTransactionType;
+      }
       return clean;
     });
 
@@ -217,6 +229,26 @@ export async function syncData() {
             localPayload.tenure = null;
             localPayload.color = null;
           }
+        }
+      }
+      if (map.local === "debts") {
+        const match = (localPayload.description || "").match(/^__syncMeta__\[(.*?)\]__ (.*)$/);
+        if (match) {
+          try {
+            const meta = JSON.parse(match[1]);
+            localPayload.settledAccountId = meta.settledAccountId || null;
+            localPayload.settledTransactionId = meta.settledTransactionId || null;
+            localPayload.settledTransactionType = meta.settledTransactionType || null;
+          } catch (_) {
+            localPayload.settledAccountId = null;
+            localPayload.settledTransactionId = null;
+            localPayload.settledTransactionType = null;
+          }
+          localPayload.description = match[2];
+        } else {
+          localPayload.settledAccountId = null;
+          localPayload.settledTransactionId = null;
+          localPayload.settledTransactionType = null;
         }
       }
 

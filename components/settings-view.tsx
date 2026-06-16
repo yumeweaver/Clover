@@ -23,21 +23,22 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { db, exportBackup, importBackup, setMeta, type Backup } from "@/lib/db";
-import { createMonth, listMonths } from "@/lib/repo";
+import { db, exportBackup, importBackup, setMeta, getMeta, type Backup } from "@/lib/db";
+import { listMonths } from "@/lib/repo";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { ImportControl } from "@/components/import-control";
+
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { subscribeToSync, triggerSync, wipeAllData, type SyncState } from "@/lib/sync";
+import { subscribeToSync, triggerSync, wipeAllData, queueSync, type SyncState } from "@/lib/sync";
+import { CURRENCY_CODES, CURRENCIES } from "@/hooks/use-currency";
 import { type Session } from "@supabase/supabase-js";
 
 export function SettingsView() {
   const router = useRouter();
-  const { resolvedTheme, setTheme } = useTheme();
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
   
   // Auth state
@@ -85,6 +86,9 @@ export function SettingsView() {
   }, []);
 
   const months = useLiveQuery(() => listMonths(), [], undefined);
+  const userName = useLiveQuery(() => getMeta<string>("userName", ""), [], "");
+  const mainCurrency = useLiveQuery(() => getMeta<string>("mainCurrency", "BDT"), [], "BDT");
+  const goalCurrency = useLiveQuery(() => getMeta<string>("goalCurrency", "USD"), [], "USD");
   const restoreRef = React.useRef<HTMLInputElement>(null);
 
   async function handleAuth(e: React.FormEvent) {
@@ -211,15 +215,7 @@ export function SettingsView() {
     }
   }
 
-  async function addThisMonth() {
-    const now = new Date();
-    try {
-      const period = await createMonth(now.getFullYear(), now.getMonth() + 1);
-      toast.success(`Created ${period}`);
-    } catch (e) {
-      toast.error(String(e instanceof Error ? e.message : e));
-    }
-  }
+
 
   async function wipe() {
     const isCloudConnected = !!(isSupabaseConfigured && supabase && session);
@@ -259,26 +255,114 @@ export function SettingsView() {
       </header>
 
       <Card>
-        <CardHeader><CardTitle className="text-base">Appearance</CardTitle></CardHeader>
-        <CardContent className="flex items-center justify-between">
+        <CardHeader>
+          <CardTitle className="text-base">Appearance</CardTitle>
+          <CardDescription>Customize the application theme.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            {isDark ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-            <span className="text-sm">Dark mode</span>
+            {isDark ? <Moon className="h-4 w-4 text-primary" /> : <Sun className="h-4 w-4 text-primary" />}
+            <span className="text-sm font-medium">Theme mode</span>
           </div>
-          <Switch checked={isDark} onCheckedChange={(v) => setTheme(v ? "dark" : "light")} />
+          <select
+            value={mounted ? theme : "system"}
+            onChange={(e) => setTheme(e.target.value)}
+            className="w-40 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring h-10"
+          >
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Data</CardTitle>
-          <CardDescription>
-            {months === undefined ? "…" : `${months.length} month(s) stored locally on this device.`}
-          </CardDescription>
+          <CardTitle className="text-base">Preferences</CardTitle>
+          <CardDescription>Configure your personal profile and default currencies.</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          <ImportControl label="Import Obsidian files" variant="outline" />
-          <Button variant="outline" onClick={addThisMonth}><CalendarPlus /> New month</Button>
+        <CardContent className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {/* Preset Name */}
+            <div className="space-y-1">
+              <Label htmlFor="preset-name" className="text-xs font-semibold">Preset Name (User Name)</Label>
+              <Input
+                id="preset-name"
+                type="text"
+                placeholder="e.g. Raihan"
+                value={userName}
+                onChange={async (e) => {
+                  await setMeta("userName", e.target.value);
+                  queueSync();
+                }}
+                className="bg-background"
+              />
+            </div>
+            
+            <div className="grid grid-cols-2 gap-2">
+              {/* Default Currency */}
+              <div className="space-y-1">
+                <Label htmlFor="main-currency" className="text-xs font-semibold">Default Currency</Label>
+                <select
+                  id="main-currency"
+                  value={mainCurrency}
+                  onChange={async (e) => {
+                    const newMain = e.target.value;
+                    await setMeta("mainCurrency", newMain);
+                    if (newMain === goalCurrency) {
+                      await setMeta("exchangeRate", 1);
+                    } else {
+                      try {
+                        const { refreshRate } = await import("@/lib/fx");
+                        await refreshRate(newMain, goalCurrency);
+                      } catch (err) {
+                        console.warn("Failed to update rate", err);
+                      }
+                    }
+                    queueSync();
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring h-10"
+                >
+                  {CURRENCY_CODES.map((code) => (
+                    <option key={code} value={code}>
+                      {code} ({CURRENCIES[code] || ""})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Goal Currency */}
+              <div className="space-y-1">
+                <Label htmlFor="goal-currency" className="text-xs font-semibold">Goal Currency</Label>
+                <select
+                  id="goal-currency"
+                  value={goalCurrency}
+                  onChange={async (e) => {
+                    const newGoal = e.target.value;
+                    await setMeta("goalCurrency", newGoal);
+                    if (mainCurrency === newGoal) {
+                      await setMeta("exchangeRate", 1);
+                    } else {
+                      try {
+                        const { refreshRate } = await import("@/lib/fx");
+                        await refreshRate(mainCurrency, newGoal);
+                      } catch (err) {
+                        console.warn("Failed to update rate", err);
+                      }
+                    }
+                    queueSync();
+                  }}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring h-10"
+                >
+                  {CURRENCY_CODES.map((code) => (
+                    <option key={code} value={code}>
+                      {code} ({CURRENCIES[code] || ""})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -455,7 +539,8 @@ export function SettingsView() {
         <CardHeader>
           <CardTitle className="text-base">Backup & Import (Manual)</CardTitle>
           <CardDescription>
-            Export your database to a JSON file or restore from an existing JSON backup file.
+            {months === undefined ? "…" : `${months.length} month(s) stored locally. `}
+            Export your database to a JSON file or restore from a backup.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">

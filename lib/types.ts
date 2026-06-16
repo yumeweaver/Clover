@@ -1,10 +1,9 @@
 /**
- * types.ts — the structured shape of a month, derived from the Obsidian files.
+ * types.ts — the structured domain types of the app.
  *
- * These are the app's domain objects. The parser (parse-md.ts) produces them from
- * markdown; the calc layer (calc.ts) derives totals from them; the DB layer persists
- * them. Stored amounts are already-evaluated numbers (see expr.evalCell) — the raw
- * cell text is kept in `rawAmount`/notes only where useful for round-tripping.
+ * These are the app's domain objects. The calc layer (calc.ts) derives totals from them;
+ * the DB layer persists them. Stored amounts are already-evaluated numbers (see expr.evalCell) 
+ * — the raw cell text is kept in `rawAmount`/notes only where useful for round-tripping.
  */
 
 /**

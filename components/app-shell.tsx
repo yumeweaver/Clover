@@ -33,7 +33,7 @@ const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, match: (p: string) => p === "/" || p.startsWith("/months") },
   { href: "/calendar", label: "Calendar", icon: CalendarDays, match: (p: string) => p.startsWith("/calendar") },
   { href: "/budget", label: "Budget", icon: Coins, match: (p: string) => p.startsWith("/budget") },
-  { href: "/smiley", label: "Smiley", icon: Smile, match: (p: string) => p.startsWith("/smiley") },
+  { href: "/smiley", label: "Goal", icon: Target, match: (p: string) => p.startsWith("/smiley") },
   { href: "/settings", label: "Settings", icon: Settings, match: (p: string) => p.startsWith("/settings") },
 ];
 
