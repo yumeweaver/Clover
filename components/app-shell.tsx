@@ -82,6 +82,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setMounted(true);
   }, []);
 
+  // Register service worker for offline support (PWA)
+  React.useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      "serviceWorker" in navigator &&
+      process.env.NODE_ENV === "production"
+    ) {
+      navigator.serviceWorker
+        .register("/sw.js")
+        .then((reg) => {
+          console.log("Service worker registered successfully:", reg.scope);
+        })
+        .catch((err) => {
+          console.error("Service worker registration failed:", err);
+        });
+    }
+  }, []);
+
   // Listen to active Supabase auth sessions and trigger sync on change/mount
   React.useEffect(() => {
     if (isSupabaseConfigured && supabase) {
