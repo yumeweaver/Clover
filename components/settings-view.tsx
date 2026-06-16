@@ -185,7 +185,7 @@ export function SettingsView() {
       const a = document.createElement("a");
       const stamp = backup.exportedAt.slice(0, 10);
       a.href = url;
-      a.download = `journey-backup-${stamp}.json`;
+      a.download = `clover-backup-${stamp}.json`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success("Backup downloaded");

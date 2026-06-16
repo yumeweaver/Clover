@@ -39,6 +39,7 @@ export function MonthDetail({ period }: { period: string }) {
   const defaultFilter: ExpenseFilter = filterParam && (VALID_FILTERS as readonly string[]).includes(filterParam) ? filterParam as ExpenseFilter : "all";
   const [activeTab, setActiveTab] = React.useState(defaultTab);
   const [expenseFilter, setExpenseFilter] = React.useState<ExpenseFilter>(defaultFilter);
+  const [expenseViaFilter, setExpenseViaFilter] = React.useState<string | null>(null);
   const [addDialogOpen, setAddDialogOpen] = React.useState(searchParams.get("add") === "true");
   const addBtnRef = React.useRef<HTMLButtonElement>(null);
   const tabsListRef = React.useRef<HTMLDivElement>(null);
@@ -354,9 +355,27 @@ export function MonthDetail({ period }: { period: string }) {
               </button>
             ))}
           </div>
+          {bundle && bundle.expenses.some(x => x.via) && (
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {Array.from(new Set(bundle.expenses.map(x => x.via).filter(Boolean))).sort().map(viaStr => (
+                <button
+                  key={viaStr!}
+                  onClick={() => setExpenseViaFilter(expenseViaFilter === viaStr ? null : viaStr!)}
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-medium transition-colors ${
+                    expenseViaFilter === viaStr
+                      ? "bg-secondary text-secondary-foreground"
+                      : "bg-muted text-muted-foreground hover:bg-accent"
+                  }`}
+                >
+                  <Tag className="h-3 w-3" /> {viaStr}
+                </button>
+              ))}
+            </div>
+          )}
           <SectionCard>
             {bundle.expenses
               .filter((x) => expenseFilter === "all" ? true : expenseFilter === "impulse" ? x.isImpulse : !x.isImpulse)
+              .filter((x) => expenseViaFilter ? x.via === expenseViaFilter : true)
               .map((x) => (
               <Row key={x.id} onDelete={() => repo.deleteExpense(x.id)}>
                 <EditableDate

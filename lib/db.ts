@@ -117,7 +117,7 @@ export interface MetaRow {
 
 /* ---------- Database ---------- */
 
-export class JourneyDB extends Dexie {
+export class CloverDB extends Dexie {
   months!: EntityTable<MonthRow, "id">;
   accounts!: EntityTable<AccountRow, "id">;
   incomes!: EntityTable<IncomeRow, "id">;
@@ -129,7 +129,7 @@ export class JourneyDB extends Dexie {
   deletions!: EntityTable<DeletionRow, "id">;
 
   constructor() {
-    super("journey-finance");
+    super("clover-finance");
     this.version(1).stores({
       months: "id, &period, year, month",
       accounts: "id, monthId, kind",
@@ -169,7 +169,7 @@ export class JourneyDB extends Dexie {
   }
 }
 
-export const db = new JourneyDB();
+export const db = new CloverDB();
 
 /* ---------- id + timestamp helpers ---------- */
 
@@ -196,7 +196,7 @@ export async function setMeta(key: string, value: unknown): Promise<void> {
 /* ---------- backup (export / import) ---------- */
 
 export interface Backup {
-  app: "journey-finance";
+  app: "clover-finance" | "journey-finance";
   version: 1;
   exportedAt: string; // ISO; stamped by caller (avoids Date in pure modules)
   months: MonthRow[];
@@ -223,7 +223,7 @@ export async function exportBackup(): Promise<Backup> {
       db.meta.toArray(),
     ]);
   return {
-    app: "journey-finance",
+    app: "clover-finance",
     version: 1,
     exportedAt: new Date().toISOString(),
     months, accounts, incomes, expenses, debts, savingsGoals, smileyLog, meta,
@@ -235,7 +235,7 @@ export async function exportBackup(): Promise<Backup> {
  * `mode: "merge"` upserts by id (newer updatedAt wins for simple fields).
  */
 export async function importBackup(backup: Backup, mode: "replace" | "merge" = "replace"): Promise<void> {
-  if (backup.app !== "journey-finance") throw new Error("Not a Journey backup file.");
+  if (backup.app !== "clover-finance" && backup.app !== "journey-finance") throw new Error("Not a Clover backup file.");
   await db.transaction("rw", db.tables, async () => {
     if (mode === "replace") {
       await Promise.all(db.tables.map((t) => t.clear()));

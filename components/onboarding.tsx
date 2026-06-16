@@ -148,7 +148,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
   };
 
   // Determine header text based on step
-  let title = "Welcome to Journey";
+  let title = "Welcome to Clover";
   let description = "Let's get your finances set up.";
 
   if (step === 'new_storage' || step === 'old_storage') {

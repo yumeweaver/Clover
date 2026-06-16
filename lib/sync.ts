@@ -1,4 +1,4 @@
-import { db, getMeta, setMeta, type JourneyDB } from "./db";
+import { db, getMeta, setMeta, type CloverDB } from "./db";
 import { supabase, isSupabaseConfigured } from "./supabase";
 
 /* ───────────────────── Sync State (reactive) ───────────────────── */
@@ -45,7 +45,7 @@ function notifyListeners() {
 /* ───────────────────── Table Mappings ───────────────────── */
 
 interface TableMapping {
-  local: keyof JourneyDB;
+  local: keyof CloverDB;
   remote: string;
   pk: string; // primary key column name
 }

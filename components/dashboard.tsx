@@ -382,7 +382,7 @@ function EmptyState() {
           </div>
           <CardTitle className="text-3xl font-bold tracking-tight">You're all set!</CardTitle>
           <CardDescription className="text-base">
-            How would you like to start your Journey?
+            How would you like to start your Clover experience?
           </CardDescription>
         </CardHeader>
         <CardContent>
