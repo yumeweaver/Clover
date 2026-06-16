@@ -7,8 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { useCurrency } from "@/hooks/use-currency";
-import { CalendarEntryType, getCalendarEntries } from "@/lib/repo";
-import { listMonths } from "@/lib/repo";
+import { CalendarEntryType } from "@/lib/repo";
+import { db } from "@/lib/db";
 
 export function UniversalSearch() {
   const [open, setOpen] = React.useState(false);
@@ -30,16 +30,26 @@ export function UniversalSearch() {
       
       setLoading(true);
       try {
-        const months = await listMonths();
+        const [incomes, expenses, debts, allMonths] = await Promise.all([
+          db.incomes.toArray(),
+          db.expenses.toArray(),
+          db.debts.toArray(),
+          db.months.toArray(),
+        ]);
+        
+        const monthMap = new Map<string, string>();
+        for (const m of allMonths) monthMap.set(m.id, m.period);
+
         let allEntries: any[] = [];
         
-        // Fetch entries for all months
-        for (const m of months) {
-          const yy = Number(m.period.slice(0, 2));
-          const mm = Number(m.period.slice(2, 4));
-          const year = 2000 + yy;
-          const entries = await getCalendarEntries(year, mm);
-          allEntries = allEntries.concat(entries);
+        for (const r of incomes) {
+          allEntries.push({ id: r.id, type: "income", date: r.date, label: r.source || "Income", amount: r.received, notes: r.notes, monthPeriod: monthMap.get(r.monthId) ?? "" });
+        }
+        for (const r of expenses) {
+          allEntries.push({ id: r.id, type: "expense", date: r.date, label: r.category || "Expense", amount: r.spent, notes: r.notes, monthPeriod: monthMap.get(r.monthId) ?? "", isImpulse: r.isImpulse });
+        }
+        for (const r of debts) {
+          allEntries.push({ id: r.id, type: "debt", date: r.date, label: r.person || "Debt", amount: r.amount, notes: r.description, monthPeriod: monthMap.get(r.monthId) ?? "", debtKind: r.kind });
         }
         
         const lowerQuery = query.toLowerCase();
