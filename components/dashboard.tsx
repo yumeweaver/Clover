@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowRight, PiggyBank, TrendingDown, TrendingUp, Wallet, Plus, CalendarPlus, Banknote, ShoppingCart, Handshake, Target, LayoutDashboard } from "lucide-react";
 import { getAllBundles, getSmileyLog, bundleToMonth, createMonth, type MonthBundle } from "@/lib/repo";
-import { getMeta } from "@/lib/db";
+import { getMeta, setMeta } from "@/lib/db";
 import {
   monthTotals,
   dpsDepositStatus,
@@ -41,6 +41,14 @@ export function Dashboard() {
   const monthlyBudget = useLiveQuery(() => getMeta<number | null>("monthlyBudget", null), [], undefined);
   const { formatMain, formatGoal } = useCurrency();
   const [entryPickerOpen, setEntryPickerOpen] = React.useState(false);
+
+  // Auto-complete onboarding if database is not empty (e.g. data has been synced)
+  // Also require userName to be set — prevents re-triggering during a wipe sync
+  React.useEffect(() => {
+    if (bundles && bundles.length > 0 && userName && onboardingComplete === false) {
+      setMeta("onboardingComplete", true);
+    }
+  }, [bundles, onboardingComplete, userName]);
 
   // Loading
   if (bundles === undefined || smileyGoal === undefined || onboardingComplete === undefined || monthlyBudget === undefined) {

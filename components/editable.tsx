@@ -89,3 +89,46 @@ export function EditableAmount({
     />
   );
 }
+
+/** Inline date field that commits on blur. Prevents rapid-typing year glitch in Chromium. */
+export function EditableDate({
+  value,
+  onCommit,
+  className,
+}: {
+  value: string | null;
+  onCommit: (v: string | null) => void;
+  className?: string;
+}) {
+  const [local, setLocal] = React.useState(value ?? "");
+
+  React.useEffect(() => setLocal(value ?? ""), [value]);
+
+  const commit = () => {
+    const finalVal = local || null;
+    if (finalVal !== value) onCommit(finalVal);
+  };
+
+  return (
+    <input
+      type="date"
+      min="2000-01-01"
+      max="2100-12-31"
+      value={local}
+      onChange={(e) => setLocal(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        if (e.key === "Escape") {
+          setLocal(value ?? "");
+          (e.target as HTMLInputElement).blur();
+        }
+      }}
+      className={cn(
+        "rounded-md border border-transparent bg-transparent transition-colors hover:border-input focus:border-ring focus:bg-background outline-none",
+        className,
+      )}
+      title="Date"
+    />
+  );
+}

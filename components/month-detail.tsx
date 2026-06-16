@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { EditableText, EditableAmount } from "@/components/editable";
+import { EditableText, EditableAmount, EditableDate } from "@/components/editable";
 
 const VALID_TABS = ["accounts", "income", "expenses", "debt", "goals", "notes"];
 const VALID_FILTERS = ["all", "impulse", "regular"] as const;
@@ -316,12 +316,10 @@ export function MonthDetail({ period }: { period: string }) {
           <SectionCard>
             {bundle.incomes.map((x) => (
               <Row key={x.id} onDelete={() => repo.deleteIncome(x.id)}>
-                <input
-                  type="date"
-                  value={x.date ?? ""}
-                  onChange={(e) => repo.updateIncome(x.id, { date: e.target.value || null })}
-                  className="w-[110px] shrink-0 rounded-md border bg-background px-1.5 py-1 text-xs text-muted-foreground"
-                  title="Date"
+                <EditableDate
+                  value={x.date}
+                  onCommit={(v) => repo.updateIncome(x.id, { date: v })}
+                  className="w-[110px] shrink-0 border bg-background px-1.5 py-1 text-xs text-muted-foreground"
                 />
                 <EditableText className="flex-1" value={x.source} placeholder="Source" onCommit={(v) => repo.updateIncome(x.id, { source: v })} />
                 {x.via ? (
@@ -361,12 +359,10 @@ export function MonthDetail({ period }: { period: string }) {
               .filter((x) => expenseFilter === "all" ? true : expenseFilter === "impulse" ? x.isImpulse : !x.isImpulse)
               .map((x) => (
               <Row key={x.id} onDelete={() => repo.deleteExpense(x.id)}>
-                <input
-                  type="date"
-                  value={x.date ?? ""}
-                  onChange={(e) => repo.updateExpense(x.id, { date: e.target.value || null })}
-                  className="w-[110px] shrink-0 rounded-md border bg-background px-1.5 py-1 text-xs text-muted-foreground"
-                  title="Date"
+                <EditableDate
+                  value={x.date}
+                  onCommit={(v) => repo.updateExpense(x.id, { date: v })}
+                  className="w-[110px] shrink-0 border bg-background px-1.5 py-1 text-xs text-muted-foreground"
                 />
                 <button
                   onClick={() => repo.updateExpense(x.id, { isImpulse: !x.isImpulse })}
@@ -424,12 +420,10 @@ export function MonthDetail({ period }: { period: string }) {
                             
                             {/* Desktop-only: Date and Description */}
                             <div className="hidden sm:flex items-center gap-1.5 flex-1 min-w-0">
-                              <input
-                                type="date"
-                                value={d.date ?? ""}
-                                onChange={(e) => repo.updateDebt(d.id, { date: e.target.value || null })}
-                                className="w-[110px] shrink-0 rounded-md border bg-background px-1.5 py-1 text-xs text-muted-foreground"
-                                title="Date"
+                              <EditableDate
+                                value={d.date}
+                                onCommit={(v) => repo.updateDebt(d.id, { date: v })}
+                                className="w-[110px] shrink-0 border bg-background px-1.5 py-1 text-xs text-muted-foreground"
                               />
                               <div className="flex-1 min-w-0 text-muted-foreground">
                                 <EditableText value={d.description} placeholder="For" onCommit={(v) => repo.updateDebt(d.id, { description: v })} />
@@ -447,12 +441,10 @@ export function MonthDetail({ period }: { period: string }) {
 
                           {/* Line 2 on mobile: Date and Description (For) */}
                           <div className="flex sm:hidden items-center gap-1.5 w-full pl-[22px]">
-                            <input
-                              type="date"
-                              value={d.date ?? ""}
-                              onChange={(e) => repo.updateDebt(d.id, { date: e.target.value || null })}
-                              className="w-[90px] shrink-0 rounded-md border bg-background px-1 py-0.5 text-[11px] text-muted-foreground"
-                              title="Date"
+                            <EditableDate
+                              value={d.date}
+                              onCommit={(v) => repo.updateDebt(d.id, { date: v })}
+                              className="w-[90px] shrink-0 border bg-background px-1 py-0.5 text-[11px] text-muted-foreground"
                             />
                             <div className="flex-1 min-w-0 text-muted-foreground">
                               <EditableText value={d.description} placeholder="For" onCommit={(v) => repo.updateDebt(d.id, { description: v })} />
@@ -499,12 +491,10 @@ export function MonthDetail({ period }: { period: string }) {
                             
                             {/* Desktop-only: Date and Description */}
                             <div className="hidden sm:flex items-center gap-1.5 flex-1 min-w-0">
-                              <input
-                                type="date"
-                                value={d.date ?? ""}
-                                onChange={(e) => repo.updateDebt(d.id, { date: e.target.value || null })}
-                                className="w-[110px] shrink-0 rounded-md border bg-background px-1.5 py-1 text-xs text-muted-foreground"
-                                title="Date"
+                              <EditableDate
+                                value={d.date}
+                                onCommit={(v) => repo.updateDebt(d.id, { date: v })}
+                                className="w-[110px] shrink-0 border bg-background px-1.5 py-1 text-xs text-muted-foreground"
                               />
                               <div className="flex-1 min-w-0 text-muted-foreground">
                                 <EditableText value={d.description} placeholder="For" onCommit={(v) => repo.updateDebt(d.id, { description: v })} />
@@ -522,12 +512,10 @@ export function MonthDetail({ period }: { period: string }) {
 
                           {/* Line 2 on mobile: Date and Description (For) */}
                           <div className="flex sm:hidden items-center gap-1.5 w-full pl-[22px]">
-                            <input
-                              type="date"
-                              value={d.date ?? ""}
-                              onChange={(e) => repo.updateDebt(d.id, { date: e.target.value || null })}
-                              className="w-[90px] shrink-0 rounded-md border bg-background px-1 py-0.5 text-[11px] text-muted-foreground"
-                              title="Date"
+                            <EditableDate
+                              value={d.date}
+                              onCommit={(v) => repo.updateDebt(d.id, { date: v })}
+                              className="w-[90px] shrink-0 border bg-background px-1 py-0.5 text-[11px] text-muted-foreground"
                             />
                             <div className="flex-1 min-w-0 text-muted-foreground">
                               <EditableText value={d.description} placeholder="For" onCommit={(v) => repo.updateDebt(d.id, { description: v })} />
@@ -748,7 +736,7 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
           {(tab === "income" || tab === "expenses" || tab === "debt") && (
             <div className="space-y-1.5">
               <Label htmlFor="entry-date" className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" /> Date</Label>
-              <Input id="entry-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <Input id="entry-date" type="date" min="2000-01-01" max="2100-12-31" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           )}
 

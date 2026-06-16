@@ -19,6 +19,7 @@ import {
   type SmileyLogRow,
 } from "./db";
 import type { Month } from "./types";
+import { queueSync } from "./sync";
 
 export interface MonthBundle {
   month: MonthRow;
@@ -96,13 +97,17 @@ export async function addSmileyEntry(data: Partial<SmileyLogRow> = {}): Promise<
   await db.smileyLog.put({
     id, label: "", added: 0, total: 0, notes: "", sort, updatedAt: now(), ...data,
   });
+  queueSync();
   return id;
 }
 export async function updateSmileyEntry(id: string, patch: Partial<SmileyLogRow>): Promise<void> {
   await db.smileyLog.update(id, { ...patch, updatedAt: now() });
+  queueSync();
 }
 export async function deleteSmileyEntry(id: string): Promise<void> {
+  await db.deletions.put({ id: newId(), tableName: "smileyLog", deletedId: id, updatedAt: now() });
   await db.smileyLog.delete(id);
+  queueSync();
 }
 
 /* ---------- month lifecycle ---------- */
@@ -185,6 +190,7 @@ export async function createMonth(year: number, month: number): Promise<string> 
     }
   });
 
+  queueSync();
   return period;
 }
 
@@ -210,6 +216,27 @@ export async function deleteMonth(period: string): Promise<void> {
   if (!m) return;
   const id = m.id;
   await db.transaction("rw", db.tables, async () => {
+    // Fetch all related rows first to write tombstones
+    const [accounts, incomes, expenses, debts, goals] = await Promise.all([
+      db.accounts.where("monthId").equals(id).toArray(),
+      db.incomes.where("monthId").equals(id).toArray(),
+      db.expenses.where("monthId").equals(id).toArray(),
+      db.debts.where("monthId").equals(id).toArray(),
+      db.savingsGoals.where("monthId").equals(id).toArray(),
+    ]);
+
+    const ts = now();
+    const tombstones = [
+      { id: newId(), tableName: "months", deletedId: id, updatedAt: ts },
+      ...accounts.map(r => ({ id: newId(), tableName: "accounts", deletedId: r.id, updatedAt: ts })),
+      ...incomes.map(r => ({ id: newId(), tableName: "incomes", deletedId: r.id, updatedAt: ts })),
+      ...expenses.map(r => ({ id: newId(), tableName: "expenses", deletedId: r.id, updatedAt: ts })),
+      ...debts.map(r => ({ id: newId(), tableName: "debts", deletedId: r.id, updatedAt: ts })),
+      ...goals.map(r => ({ id: newId(), tableName: "savingsGoals", deletedId: r.id, updatedAt: ts })),
+    ];
+
+    await db.deletions.bulkPut(tombstones);
+
     await Promise.all([
       db.accounts.where("monthId").equals(id).delete(),
       db.incomes.where("monthId").equals(id).delete(),
@@ -219,6 +246,7 @@ export async function deleteMonth(period: string): Promise<void> {
     ]);
     await db.months.delete(id);
   });
+  queueSync();
 }
 
 /* ---------- generic row mutations ---------- */
@@ -260,13 +288,17 @@ export async function addExpense(monthId: string, data: Partial<ExpenseRow> = {}
     }
   }
 
+  queueSync();
   return id;
 }
 export async function updateExpense(id: string, patch: Partial<ExpenseRow>): Promise<void> {
   await db.expenses.update(id, { ...patch, updatedAt: now() });
+  queueSync();
 }
 export async function deleteExpense(id: string): Promise<void> {
+  await db.deletions.put({ id: newId(), tableName: "expenses", deletedId: id, updatedAt: now() });
   await db.expenses.delete(id);
+  queueSync();
 }
 
 export async function addIncome(monthId: string, data: Partial<IncomeRow> = {}): Promise<string> {
@@ -301,13 +333,17 @@ export async function addIncome(monthId: string, data: Partial<IncomeRow> = {}):
     }
   }
 
+  queueSync();
   return id;
 }
 export async function updateIncome(id: string, patch: Partial<IncomeRow>): Promise<void> {
   await db.incomes.update(id, { ...patch, updatedAt: now() });
+  queueSync();
 }
 export async function deleteIncome(id: string): Promise<void> {
+  await db.deletions.put({ id: newId(), tableName: "incomes", deletedId: id, updatedAt: now() });
   await db.incomes.delete(id);
+  queueSync();
 }
 
 export async function addAccount(monthId: string, data: Partial<AccountRow> = {}): Promise<string> {
@@ -316,13 +352,17 @@ export async function addAccount(monthId: string, data: Partial<AccountRow> = {}
     id, monthId, emoji: "", name: "", kind: "cash", balance: 0, monthlyDeposit: null,
     group: null, notes: "", sort: await nextSort("accounts", monthId), updatedAt: now(), ...data,
   });
+  queueSync();
   return id;
 }
 export async function updateAccount(id: string, patch: Partial<AccountRow>): Promise<void> {
   await db.accounts.update(id, { ...patch, updatedAt: now() });
+  queueSync();
 }
 export async function deleteAccount(id: string): Promise<void> {
+  await db.deletions.put({ id: newId(), tableName: "accounts", deletedId: id, updatedAt: now() });
   await db.accounts.delete(id);
+  queueSync();
 }
 
 export async function addDebt(monthId: string, data: Partial<DebtRow> = {}): Promise<string> {
@@ -331,13 +371,17 @@ export async function addDebt(monthId: string, data: Partial<DebtRow> = {}): Pro
     id, monthId, date: null, checked: false, person: "", kind: "D", amount: 0, description: "",
     sort: await nextSort("debts", monthId), updatedAt: now(), ...data,
   });
+  queueSync();
   return id;
 }
 export async function updateDebt(id: string, patch: Partial<DebtRow>): Promise<void> {
   await db.debts.update(id, { ...patch, updatedAt: now() });
+  queueSync();
 }
 export async function deleteDebt(id: string): Promise<void> {
+  await db.deletions.put({ id: newId(), tableName: "debts", deletedId: id, updatedAt: now() });
   await db.debts.delete(id);
+  queueSync();
 }
 
 export async function addGoal(monthId: string, data: Partial<SavingsGoalRow> = {}): Promise<string> {
@@ -346,17 +390,22 @@ export async function addGoal(monthId: string, data: Partial<SavingsGoalRow> = {
     id, monthId, checked: false, goal: "", target: 0, remaining: null, deadline: "",
     sort: await nextSort("savingsGoals", monthId), updatedAt: now(), ...data,
   });
+  queueSync();
   return id;
 }
 export async function updateGoal(id: string, patch: Partial<SavingsGoalRow>): Promise<void> {
   await db.savingsGoals.update(id, { ...patch, updatedAt: now() });
+  queueSync();
 }
 export async function deleteGoal(id: string): Promise<void> {
+  await db.deletions.put({ id: newId(), tableName: "savingsGoals", deletedId: id, updatedAt: now() });
   await db.savingsGoals.delete(id);
+  queueSync();
 }
 
 export async function updateReflections(monthId: string, reflections: string[]): Promise<void> {
   await db.months.update(monthId, { reflections, updatedAt: now() });
+  queueSync();
 }
 
 /* ---------- calendar queries ---------- */

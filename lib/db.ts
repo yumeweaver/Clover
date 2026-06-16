@@ -101,10 +101,18 @@ export interface SmileyLogRow {
   updatedAt: number;
 }
 
+export interface DeletionRow {
+  id: string;
+  tableName: string;
+  deletedId: string;
+  updatedAt: number;
+}
+
 /** Singletons: smiley goal, "seeded" flag, last backup time, etc. */
 export interface MetaRow {
   key: string;
   value: unknown;
+  updatedAt?: number;
 }
 
 /* ---------- Database ---------- */
@@ -118,6 +126,7 @@ export class JourneyDB extends Dexie {
   savingsGoals!: EntityTable<SavingsGoalRow, "id">;
   smileyLog!: EntityTable<SmileyLogRow, "id">;
   meta!: EntityTable<MetaRow, "key">;
+  deletions!: EntityTable<DeletionRow, "id">;
 
   constructor() {
     super("journey-finance");
@@ -154,6 +163,9 @@ export class JourneyDB extends Dexie {
     this.version(5).upgrade(tx => {
       return tx.table("expenses").toCollection().modify(r => { if (r.icon === undefined) r.icon = ""; });
     });
+    this.version(6).stores({
+      deletions: "id, tableName, deletedId, updatedAt",
+    });
   }
 }
 
@@ -178,7 +190,7 @@ export async function getMeta<T = unknown>(key: string, fallback: T): Promise<T>
 }
 
 export async function setMeta(key: string, value: unknown): Promise<void> {
-  await db.meta.put({ key, value });
+  await db.meta.put({ key, value, updatedAt: now() });
 }
 
 /* ---------- backup (export / import) ---------- */

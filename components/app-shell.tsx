@@ -24,6 +24,8 @@ import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useLiveQuery } from "dexie-react-hooks";
 import { listMonths } from "@/lib/repo";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { triggerSync } from "@/lib/sync";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, match: (p: string) => p === "/" || p.startsWith("/months") },
@@ -75,6 +77,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (stored === "true") setCollapsed(true);
     } catch {}
     setMounted(true);
+  }, []);
+
+  // Listen to active Supabase auth sessions and trigger sync on change/mount
+  React.useEffect(() => {
+    if (isSupabaseConfigured && supabase) {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session) {
+          triggerSync().catch(() => {});
+        }
+      });
+
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (session) {
+          triggerSync().catch(() => {});
+        }
+      });
+
+      return () => {
+        subscription.unsubscribe();
+      };
+    }
   }, []);
 
   // Use the real collapsed state only after mount; always expanded during SSR

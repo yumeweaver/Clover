@@ -15,6 +15,7 @@ import {
 import { monthTotals, smileyFromBalances } from "@/lib/calc";
 import { getMeta, setMeta } from "@/lib/db";
 import { refreshRate } from "@/lib/fx";
+import { queueSync } from "@/lib/sync";
 import { cn } from "@/lib/utils";
 import { useCurrency } from "@/hooks/use-currency";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -57,6 +58,7 @@ export function SmileyTracker() {
     
     await setMeta("smileyMicroGoals", generatedMicro);
     await setMeta("smileyGoal", newGoal);
+    queueSync();
   };
 
   if (goal === null) {
@@ -109,6 +111,7 @@ export function SmileyTracker() {
     try {
       const r = await refreshRate(mainCurrency, goalCurrency);
       toast.success(`Rate updated: ${formatMain(r)} / 1 ${goalCurrency}`);
+      queueSync();
     } catch {
       toast.error("Couldn't fetch live rate", { description: "Using your saved rate. Check your connection." });
     } finally {
@@ -150,7 +153,7 @@ export function SmileyTracker() {
             <span className="flex items-center gap-2">
               <span className="text-muted-foreground font-medium">Rate</span>
               <div className="relative flex items-center border-b border-dashed border-muted-foreground/50 hover:border-primary transition-colors pb-0.5">
-                <EditableAmount className="w-16 text-left p-0 pr-5 h-6 text-primary font-semibold border-none focus:ring-0 focus:bg-transparent" value={rate} onCommit={(n) => setMeta("exchangeRate", n || 1)} />
+                <EditableAmount className="w-16 text-left p-0 pr-5 h-6 text-primary font-semibold border-none focus:ring-0 focus:bg-transparent" value={rate} onCommit={(n) => { setMeta("exchangeRate", n || 1); queueSync(); }} />
                 <Pencil className="absolute right-0 h-3.5 w-3.5 text-muted-foreground/50 pointer-events-none" />
               </div>
             </span>
@@ -177,7 +180,7 @@ export function SmileyTracker() {
                 : "Manual log — you enter each month's $ amount."}
             </p>
           </div>
-          <Switch checked={auto} onCheckedChange={(v) => setMeta("smileyAuto", v)} />
+          <Switch checked={auto} onCheckedChange={(v) => { setMeta("smileyAuto", v); queueSync(); }} />
         </CardContent>
       </Card>
 
