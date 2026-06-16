@@ -113,7 +113,39 @@ export function MonthDetail({ period }: { period: string }) {
     const acc = bundle.accounts.find(a => a.id === accountId);
     if (acc) {
       const adjustment = debt.kind === "D" ? (debt.amount || 0) : -(debt.amount || 0);
+      
+      // Update account balance
       await repo.updateAccount(acc.id, { balance: (acc.balance || 0) + adjustment });
+      
+      // Default to current date if debt date is not specified
+      const currentDate = new Date().toISOString().split('T')[0];
+      const transactionDate = debt.date || currentDate;
+
+      // Register the transaction record in incomes or expenses
+      if (debt.kind === "D") {
+        // Receivable settled = Income
+        await repo.addIncome(debt.monthId, {
+          source: `Settled: ${debt.person}`,
+          received: debt.amount || 0,
+          date: transactionDate,
+          notes: debt.description || "Debt Settlement",
+          via: acc.name
+        });
+      } else {
+        // Payable settled = Expense
+        await repo.addExpense(debt.monthId, {
+          category: `Settled: ${debt.person}`,
+          spent: debt.amount || 0,
+          date: transactionDate,
+          notes: debt.description || "Credit Settlement",
+          isImpulse: false,
+          via: acc.name,
+          color: "gray",
+          icon: "🤝"
+        });
+      }
+
+      // Mark the debt as checked
       await repo.updateDebt(debt.id, { checked: true });
     }
     setSettleDialogOpen(false);
