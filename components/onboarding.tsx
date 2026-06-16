@@ -60,8 +60,11 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
         triggerSync().catch(() => {});
         onComplete();
       } else if (authMode === "signup") {
-        const { error } = await supabase.auth.signUp({ email, password });
+        const { data, error } = await supabase.auth.signUp({ email, password });
         if (error) throw error;
+        if (data?.user?.identities && data.user.identities.length === 0) {
+          throw new Error("This email is already registered. Please log in instead.");
+        }
         toast.success("Sign up successful!");
         // New user sign up means they proceed to profile setup
         setStep('profile_setup');
