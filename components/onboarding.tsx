@@ -73,7 +73,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
           redirectTo: window.location.origin + "/settings",
         });
         if (error) throw error;
-        toast.success("Password reset email sent! Check your inbox.");
+        toast.success("A reset link will be sent if the account exists.");
         setAuthMode("login");
       }
     } catch (err: any) {
