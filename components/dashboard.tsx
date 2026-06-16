@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowRight, PiggyBank, TrendingDown, TrendingUp, Wallet, Plus, CalendarPlus, Banknote, ShoppingCart, Handshake, Target, LayoutDashboard } from "lucide-react";
+import { ArrowRight, PiggyBank, TrendingDown, TrendingUp, Wallet, Plus, CalendarPlus, Banknote, ShoppingCart, Handshake, Target, LayoutDashboard, Layers } from "lucide-react";
 import { getAllBundles, getSmileyLog, bundleToMonth, createMonth, type MonthBundle } from "@/lib/repo";
 import { getMeta, setMeta } from "@/lib/db";
 import {
