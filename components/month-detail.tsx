@@ -1225,37 +1225,7 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
             </>
           )}
 
-          {tab === "expenses" && (
-            /* Color selection circles */
-            <div className="space-y-2">
-              <Label>Color Theme</Label>
-              <div className="flex items-center gap-3 py-1">
-                {[
-                  { id: "blue", bg: "bg-blue-500", border: "ring-blue-500" },
-                  { id: "green", bg: "bg-emerald-500", border: "ring-emerald-500" },
-                  { id: "purple", bg: "bg-purple-500", border: "ring-purple-500" },
-                  { id: "teal", bg: "bg-teal-500", border: "ring-teal-500" },
-                  { id: "orange", bg: "bg-orange-500", border: "ring-orange-500" },
-                  { id: "pink", bg: "bg-pink-500", border: "ring-pink-500" },
-                  { id: "gray", bg: "bg-slate-500", border: "ring-slate-500" },
-                ].map((colorOpt) => (
-                  <button
-                    key={colorOpt.id}
-                    type="button"
-                    onClick={() => setColor(colorOpt.id)}
-                    className={`h-7 w-7 rounded-full ${colorOpt.bg} transition-all ${
-                      color === colorOpt.id 
-                        ? "scale-125 ring-2 ring-offset-2 ring-offset-background " + colorOpt.border 
-                        : "opacity-80 hover:opacity-100 hover:scale-110"
-                    }`}
-                    title={colorOpt.id}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {(tab === "accounts" || tab === "expenses") && (
+          {tab === "accounts" && (
             /* Icon Selection */
             <div className="space-y-2.5 pt-1">
               <div className="flex items-center justify-between">
@@ -1263,7 +1233,7 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <span>Preview:</span>
                   <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary font-normal text-xl leading-none">
-                    {getAccountIcon(emojiInput.trim() || (tab === "accounts" ? "💳" : "🛒"))}
+                    {getAccountIcon(emojiInput.trim() || "💳")}
                   </div>
                 </div>
               </div>
