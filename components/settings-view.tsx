@@ -43,7 +43,7 @@ export function SettingsView() {
   // Auth state
   const [session, setSession] = React.useState<Session | null>(null);
   const [authMode, setAuthMode] = React.useState<"login" | "signup">("login");
-  const [email, setEmail] = React.useState("");
+  const [username, setUsername] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
   const [deleteUsernameConfirm, setDeleteUsernameConfirm] = React.useState("");
@@ -98,7 +98,7 @@ export function SettingsView() {
     setLoading(true);
     
     try {
-      const finalEmail = email.includes("@") ? email : `${email}@clover.local`;
+      const finalEmail = username.includes("@") ? username : `${username}@clover.local`;
       if (authMode === "login") {
         const { error } = await supabase.auth.signInWithPassword({ email: finalEmail, password });
         if (error) throw error;
@@ -404,7 +404,7 @@ export function SettingsView() {
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <User className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm font-medium">{session.user.email}</span>
+                    <span className="text-sm font-medium">{loginUsername}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                     {syncState.status === "syncing" ? (
@@ -489,16 +489,16 @@ export function SettingsView() {
 
               <form onSubmit={handleAuth} className="space-y-3">
                 <div className="space-y-1">
-                  <label htmlFor="email" className="text-xs font-medium text-muted-foreground">Username</label>
+                  <label htmlFor="username" className="text-xs font-medium text-muted-foreground">Username</label>
                   <div className="relative">
                     <User className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                     <input
-                      id="email"
+                      id="username"
                       type="text"
                       required
                       placeholder="username"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
                       className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-background focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                     />
                   </div>

@@ -40,7 +40,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
   const [saving, setSaving] = React.useState(false);
   
   const [authMode, setAuthMode] = React.useState<"login" | "signup">("login");
-  const [email, setEmail] = React.useState("");
+  const [username, setUsername] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [authLoading, setAuthLoading] = React.useState(false);
 
@@ -51,7 +51,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
     if (!supabase) return;
     setAuthLoading(true);
     try {
-      const finalEmail = email.includes("@") ? email : `${email}@clover.local`;
+      const finalEmail = username.includes("@") ? username : `${username}@clover.local`;
       if (authMode === "login") {
         const { error } = await supabase.auth.signInWithPassword({ email: finalEmail, password });
         if (error) throw error;
@@ -326,10 +326,10 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
               <div className="space-y-4 animate-in fade-in slide-in-from-right-4">
                 <form onSubmit={handleAuth} className="space-y-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor="email" className="text-sm">Username</Label>
+                    <Label htmlFor="username" className="text-sm">Username</Label>
                     <div className="relative">
                       <User className="absolute left-3 top-2.5 h-5 w-5 text-muted-foreground" />
-                      <Input id="email" type="text" required value={email} onChange={e => setEmail(e.target.value)} className="pl-10 h-11" placeholder="e.g. username" autoFocus />
+                      <Input id="username" type="text" required value={username} onChange={e => setUsername(e.target.value)} className="pl-10 h-11" placeholder="e.g. username" autoFocus />
                     </div>
                   </div>
                   <div className="space-y-1.5">
