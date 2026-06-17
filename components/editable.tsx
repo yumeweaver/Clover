@@ -101,16 +101,58 @@ export function EditableDate({
   className?: string;
 }) {
   const [local, setLocal] = React.useState(value ?? "");
+  const [editing, setEditing] = React.useState(false);
+  const inputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => setLocal(value ?? ""), [value]);
 
+  React.useEffect(() => {
+    if (editing && inputRef.current) {
+      inputRef.current.focus();
+      try {
+        inputRef.current.showPicker();
+      } catch (err) {
+        // Ignored if showPicker is not supported
+      }
+    }
+  }, [editing]);
+
   const commit = () => {
+    setEditing(false);
     const finalVal = local || null;
     if (finalVal !== value) onCommit(finalVal);
   };
 
+  const formatDate = (dateStr: string | null) => {
+    if (!dateStr) return "Set date";
+    const dateObj = new Date(dateStr);
+    if (isNaN(dateObj.getTime())) return dateStr;
+    
+    return dateObj.toLocaleDateString("en-US", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded-md border border-transparent bg-transparent px-2 py-1 text-sm outline-none transition-colors hover:border-input text-left text-foreground font-normal",
+          className,
+        )}
+      >
+        <span>{formatDate(value)}</span>
+      </button>
+    );
+  }
+
   return (
     <input
+      ref={inputRef}
       type="date"
       min="2000-01-01"
       max="2100-12-31"
@@ -121,11 +163,11 @@ export function EditableDate({
         if (e.key === "Enter") (e.target as HTMLInputElement).blur();
         if (e.key === "Escape") {
           setLocal(value ?? "");
-          (e.target as HTMLInputElement).blur();
+          setEditing(false);
         }
       }}
       className={cn(
-        "rounded-md border border-transparent bg-transparent transition-colors hover:border-input focus:border-ring focus:bg-background outline-none",
+        "rounded-md border border-input bg-background px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-ring text-foreground",
         className,
       )}
       title="Date"

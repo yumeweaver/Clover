@@ -14,7 +14,7 @@ import { getMonthBundle, bundleToMonth } from "@/lib/repo";
 import * as repo from "@/lib/repo";
 import { db } from "@/lib/db";
 import { monthTotals } from "@/lib/calc";
-import { periodLabel } from "@/lib/utils";
+import { periodLabel, cn } from "@/lib/utils";
 import { useCurrency } from "@/hooks/use-currency";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -972,69 +972,103 @@ export function MonthDetail({ period }: { period: string }) {
         {/* ---------- Targets ---------- */}
         <TabsContent value="goals">
           {bundle.goals.length > 0 && (
-            <SectionCard>
+            <div className="grid gap-4 sm:grid-cols-2">
               {bundle.goals.map((g) => (
-                <div key={g.id} className="py-2.5 space-y-1.5 w-full">
+                <div
+                  key={g.id}
+                  className={cn(
+                    "flex flex-col justify-between p-4 rounded-xl border bg-card/65 backdrop-blur-sm shadow-sm transition-all duration-200 hover:shadow-md hover:border-primary/20",
+                    g.checked && "opacity-60 bg-muted/20"
+                  )}
+                >
                   {/* Line 1: Checkbox, Name, Amount, Delete */}
-                  <div className="flex items-center gap-1.5 w-full">
+                  <div className="flex items-start gap-2.5 w-full">
                     <input
                       type="checkbox"
                       checked={g.checked}
                       onChange={(e) => repo.updateGoal(g.id, { checked: e.target.checked })}
-                      className="h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
+                      className="h-4.5 w-4.5 rounded mt-1 accent-[hsl(var(--primary))] cursor-pointer shrink-0"
                     />
                     <div className="flex-1 min-w-0">
                       <EditableText
-                        className={g.checked ? "line-through text-muted-foreground" : ""}
+                        className={cn(
+                          "font-semibold text-base py-0 border-none bg-transparent resize-none",
+                          g.checked ? "line-through text-muted-foreground" : "text-card-foreground"
+                        )}
                         value={g.goal}
                         placeholder="Target name"
                         onCommit={(v) => repo.updateGoal(g.id, { goal: v })}
                       />
                     </div>
-                    <EditableAmount
-                      className="w-24 shrink-0 font-semibold"
-                      value={g.target}
-                      onCommit={(n) => repo.updateGoal(g.id, { target: n })}
-                    />
-                    <button
-                      onClick={() => repo.deleteGoal(g.id)}
-                      className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-60 hover:bg-destructive/10 hover:text-destructive hover:opacity-100"
-                      title="Delete"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <EditableAmount
+                        className="w-24 font-bold text-right py-0 border-none bg-transparent text-base"
+                        value={g.target}
+                        onCommit={(n) => repo.updateGoal(g.id, { target: n })}
+                      />
+                      <button
+                        onClick={() => repo.deleteGoal(g.id)}
+                        className="rounded-md p-1.5 text-muted-foreground opacity-65 hover:bg-destructive/10 hover:text-destructive hover:opacity-100 transition-colors"
+                        title="Delete"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
 
-                  {/* Line 2: Deadline date, savings discrepancy, remaining days */}
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground pl-[22px]">
-                    <div className="flex items-center gap-1">
-                      <Clock className="h-3 w-3 shrink-0" />
+                  {/* Line 2: Progress bar & savings details */}
+                  {g.target > 0 && (
+                    (() => {
+                      const needed = Math.max(0, g.target - t.balance);
+                      const progressPct = Math.min(100, Math.round((t.balance / g.target) * 100));
+                      return (
+                        <div className="mt-3.5 space-y-1.5">
+                          {/* Progress bar */}
+                          <div className="w-full bg-muted h-2 rounded-full overflow-hidden relative">
+                            <div
+                              className={cn(
+                                "h-full rounded-full transition-all duration-500",
+                                needed === 0 ? "bg-[hsl(var(--success))]" : "bg-[hsl(var(--primary))]"
+                              )}
+                              style={{ width: `${progressPct}%` }}
+                            />
+                          </div>
+                          {/* Saving details */}
+                          <div className="flex items-center justify-between text-xs font-medium">
+                            <span className="text-muted-foreground">
+                              {formatMain(t.balance)} of {formatMain(g.target)} ({progressPct}%)
+                            </span>
+                            {needed > 0 ? (
+                              <span className="text-[hsl(var(--warning))]">
+                                Need {formatMain(needed)} more
+                              </span>
+                            ) : (
+                              <span className="text-[hsl(var(--success))] flex items-center gap-0.5">
+                                Reached! 🎉
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()
+                  )}
+
+                  {/* Divider line before metadata */}
+                  <div className="border-t border-border/60 my-3.5" />
+
+                  {/* Line 3: Metadata (Deadline date picker and Days left badge) */}
+                  <div className="flex items-center justify-between text-xs w-full">
+                    {/* Editable Date Picker */}
+                    <div className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors">
+                      <CalendarDays className="h-3.5 w-3.5 shrink-0" />
                       <EditableDate
-                        className="w-[110px] shrink-0 border bg-background px-1.5 py-0.5 text-[11px]"
+                        className="py-0.5 px-1.5 border border-border/40 rounded bg-background/50 text-[11px] font-medium transition-colors hover:bg-accent focus:bg-background"
                         value={g.deadline || null}
                         onCommit={(v) => repo.updateGoal(g.id, { deadline: v || "" })}
                       />
                     </div>
 
-                    {g.target > 0 && (
-                      (() => {
-                        const needed = Math.max(0, g.target - t.balance);
-                        if (needed > 0) {
-                          return (
-                            <span className="text-[hsl(var(--warning))] font-medium">
-                              Need to save {formatMain(needed)} more
-                            </span>
-                          );
-                        } else {
-                          return (
-                            <span className="text-[hsl(var(--success))] font-medium flex items-center gap-1">
-                              🎉 Reached!
-                            </span>
-                          );
-                        }
-                      })()
-                    )}
-
+                    {/* Days left badge */}
                     {(() => {
                       if (!g.deadline) return null;
                       const today = new Date();
@@ -1046,17 +1080,29 @@ export function MonthDetail({ period }: { period: string }) {
                       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
                       
                       if (diffDays > 0) {
-                        return <span className="bg-muted px-1.5 py-0.5 rounded text-[10px]">{diffDays} days left</span>;
+                        return (
+                          <span className="bg-primary/10 text-primary px-2.5 py-0.75 rounded-full text-[10px] font-semibold tracking-wide">
+                            {diffDays} days left
+                          </span>
+                        );
                       } else if (diffDays === 0) {
-                        return <span className="bg-[hsl(var(--warning))]/10 text-[hsl(var(--warning))] px-1.5 py-0.5 rounded text-[10px] font-medium">Deadline today!</span>;
+                        return (
+                          <span className="bg-[hsl(var(--warning))]/10 text-[hsl(var(--warning))] px-2.5 py-0.75 rounded-full text-[10px] font-semibold tracking-wide animate-pulse">
+                            Deadline today!
+                          </span>
+                        );
                       } else {
-                        return <span className="bg-destructive/10 text-destructive px-1.5 py-0.5 rounded text-[10px] font-medium">{Math.abs(diffDays)} days overdue</span>;
+                        return (
+                          <span className="bg-destructive/10 text-destructive px-2.5 py-0.75 rounded-full text-[10px] font-semibold tracking-wide">
+                            {Math.abs(diffDays)} days overdue
+                          </span>
+                        );
                       }
                     })()}
                   </div>
                 </div>
               ))}
-            </SectionCard>
+            </div>
           )}
         </TabsContent>
 
