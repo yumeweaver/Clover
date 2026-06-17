@@ -232,6 +232,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
                     <li>Full privacy</li>
                     <li>No account needed</li>
                     <li>Data stays on device</li>
+                    <li className="text-destructive/90 mt-2 list-none font-medium text-[10px]">⚠️ Lost if browser data is cleared</li>
                   </ul>
                 </div>
                 <div 
