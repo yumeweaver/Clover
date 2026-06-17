@@ -419,7 +419,7 @@ export function MonthDetail({ period }: { period: string }) {
             <TabsTrigger value="income" className="gap-1.5 shrink-0"><Banknote className="h-3.5 w-3.5" /> Income</TabsTrigger>
             <TabsTrigger value="expenses" className="gap-1.5 shrink-0"><ShoppingCart className="h-3.5 w-3.5" /> Expenses</TabsTrigger>
             <TabsTrigger value="debt" className="gap-1.5 shrink-0"><Handshake className="h-3.5 w-3.5" /> Debt</TabsTrigger>
-            <TabsTrigger value="goals" className="gap-1.5 shrink-0"><Target className="h-3.5 w-3.5" /> Goals</TabsTrigger>
+            <TabsTrigger value="goals" className="gap-1.5 shrink-0"><Target className="h-3.5 w-3.5" /> Targets</TabsTrigger>
             <TabsTrigger value="notes" className="gap-1.5 shrink-0"><StickyNote className="h-3.5 w-3.5" /> Notes</TabsTrigger>
           </TabsList>
           {showRightArrow && (
@@ -438,7 +438,7 @@ export function MonthDetail({ period }: { period: string }) {
               className="flex flex-1 items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary/30 bg-primary/5 py-3 text-sm font-semibold text-primary transition-colors hover:border-primary/50 hover:bg-primary/10"
             >
               <Plus className="h-4 w-4" />
-              Add {activeTab === "accounts" ? "account" : activeTab === "income" ? "income" : activeTab === "expenses" ? "expense" : activeTab === "debt" ? "debt/credit" : "goal"}
+              Add {activeTab === "accounts" ? "account" : activeTab === "income" ? "income" : activeTab === "expenses" ? "expense" : activeTab === "debt" ? "debt/credit" : "target"}
             </button>
             {activeTab === "accounts" && (
               <button
@@ -969,24 +969,25 @@ export function MonthDetail({ period }: { period: string }) {
           })()}
         </TabsContent>
 
-        {/* ---------- Goals ---------- */}
+        {/* ---------- Targets ---------- */}
         <TabsContent value="goals">
-          <SectionCard>
-            {bundle.goals.map((g) => (
-              <Row key={g.id} onDelete={() => repo.deleteGoal(g.id)}>
-                <input
-                  type="checkbox"
-                  checked={g.checked}
-                  onChange={(e) => repo.updateGoal(g.id, { checked: e.target.checked })}
-                  className="h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
-                />
-                <EditableText className="flex-1" value={g.goal} placeholder="Goal" onCommit={(v) => repo.updateGoal(g.id, { goal: v })} />
-                <EditableText className="w-24 text-muted-foreground" value={g.deadline} placeholder="Deadline" onCommit={(v) => repo.updateGoal(g.id, { deadline: v })} />
-                <EditableAmount className="w-24" value={g.target} onCommit={(n) => repo.updateGoal(g.id, { target: n })} />
-              </Row>
-            ))}
-
-          </SectionCard>
+          {bundle.goals.length > 0 && (
+            <SectionCard>
+              {bundle.goals.map((g) => (
+                <Row key={g.id} onDelete={() => repo.deleteGoal(g.id)}>
+                  <input
+                    type="checkbox"
+                    checked={g.checked}
+                    onChange={(e) => repo.updateGoal(g.id, { checked: e.target.checked })}
+                    className="h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
+                  />
+                  <EditableText className="flex-1" value={g.goal} placeholder="Target" onCommit={(v) => repo.updateGoal(g.id, { goal: v })} />
+                  <EditableText className="w-24 text-muted-foreground" value={g.deadline} placeholder="Deadline" onCommit={(v) => repo.updateGoal(g.id, { deadline: v })} />
+                  <EditableAmount className="w-24" value={g.target} onCommit={(n) => repo.updateGoal(g.id, { target: n })} />
+                </Row>
+              ))}
+            </SectionCard>
+          )}
         </TabsContent>
 
         {/* ---------- Notes ---------- */}
@@ -1215,9 +1216,9 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
   }
 
   const titleIcon = { accounts: <Wallet className="h-5 w-5" />, income: <Banknote className="h-5 w-5" />, expenses: <ShoppingCart className="h-5 w-5" />, debt: <Handshake className="h-5 w-5" />, goals: <Target className="h-5 w-5" /> }[tab];
-  const title = tab === "accounts" ? "Add Account" : tab === "income" ? "Add Income" : tab === "expenses" ? "Add Expense" : tab === "debt" ? "Add Debt/Credit" : "Add Goal";
+  const title = tab === "accounts" ? "Add Account" : tab === "income" ? "Add Income" : tab === "expenses" ? "Add Expense" : tab === "debt" ? "Add Debt/Credit" : "Add Target";
   const nameIcon = { accounts: <Wallet className="h-3.5 w-3.5" />, income: <Tag className="h-3.5 w-3.5" />, expenses: <Tag className="h-3.5 w-3.5" />, debt: <User className="h-3.5 w-3.5" />, goals: <Target className="h-3.5 w-3.5" /> }[tab];
-  const nameLabel = tab === "accounts" ? "Account name" : tab === "income" ? "Source" : tab === "expenses" ? "Category" : tab === "debt" ? "Person" : "Goal";
+  const nameLabel = tab === "accounts" ? "Account name" : tab === "income" ? "Source" : tab === "expenses" ? "Category" : tab === "debt" ? "Person" : "Target";
   const amountLabel = tab === "accounts" ? "Balance" : tab === "goals" ? "Target amount" : "Amount";
 
   return (

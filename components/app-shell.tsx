@@ -283,8 +283,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main content */}
       <main className="flex-1 pb-24 md:pb-0">{children}</main>
 
-      {/* Mobile Floating Action Button (FAB) for adding entries outside the Dashboard */}
-      {pathname !== "/" && latestMonth && (
+      {/* Mobile Floating Action Button (FAB) for adding entries */}
+      {latestMonth && (
         <>
           <button
             onClick={() => setEntryPickerOpen(true)}
@@ -304,7 +304,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   { tab: "income",   label: "Income",   icon: <Banknote className="h-6 w-6" />,      color: "text-[hsl(var(--success))]" },
                   { tab: "expenses", label: "Expense",  icon: <ShoppingCart className="h-6 w-6" />,   color: "text-[hsl(var(--warning))]" },
                   { tab: "debt",     label: "Debt",     icon: <Handshake className="h-6 w-6" />,      color: "text-destructive" },
-                  { tab: "goals",    label: "Goal",     icon: <Target className="h-6 w-6" />,         color: "text-primary" },
+                  { tab: "goals",    label: "Target",     icon: <Target className="h-6 w-6" />,         color: "text-primary" },
                 ].map(({ tab, label, icon, color }) => (
                   <button
                     key={tab}
@@ -325,7 +325,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Mobile Floating Action Button (FAB) for Search */}
-      <UniversalSearch variant="fab" showPlusButton={pathname !== "/" && latestMonth !== null} />
+      <UniversalSearch variant="fab" showPlusButton={latestMonth !== null} />
 
       {/* Mobile bottom nav */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 backdrop-blur md:hidden pb-safe">

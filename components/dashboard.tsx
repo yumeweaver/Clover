@@ -161,7 +161,7 @@ export function Dashboard() {
       {/* Wide Add Entry button */}
       <button
         onClick={() => setEntryPickerOpen(true)}
-        className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary/30 bg-primary/5 py-3.5 text-sm font-semibold text-primary transition-colors hover:border-primary/50 hover:bg-primary/10"
+        className="hidden md:flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary/30 bg-primary/5 py-3.5 text-sm font-semibold text-primary transition-colors hover:border-primary/50 hover:bg-primary/10"
       >
         <Plus className="h-4 w-4" />
         Add entry
@@ -177,7 +177,7 @@ export function Dashboard() {
               { tab: "income",   label: "Income",   icon: <Banknote className="h-6 w-6" />,      color: "text-[hsl(var(--success))]" },
               { tab: "expenses", label: "Expense",  icon: <ShoppingCart className="h-6 w-6" />,   color: "text-[hsl(var(--warning))]" },
               { tab: "debt",     label: "Debt",     icon: <Handshake className="h-6 w-6" />,      color: "text-destructive" },
-              { tab: "goals",    label: "Goal",     icon: <Target className="h-6 w-6" />,         color: "text-primary" },
+              { tab: "goals",    label: "Target",     icon: <Target className="h-6 w-6" />,         color: "text-primary" },
             ].map(({ tab, label, icon, color }) => (
               <button
                 key={tab}
