@@ -31,6 +31,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EditableText, EditableAmount, EditableDate } from "@/components/editable";
+import { toast } from "sonner";
 
 export const colorThemes: Record<string, { bg: string; text: string; ring: string; border: string }> = {
   blue: { bg: "bg-blue-500/10", text: "text-blue-500", ring: "ring-blue-500", border: "border-blue-500/30" },
@@ -1088,7 +1089,19 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
   const [emojiInput, setEmojiInput] = React.useState("");
   const [monthlyDeposit, setMonthlyDeposit] = React.useState("");
   const [tenure, setTenure] = React.useState("");
-  const [isCustom, setIsCustom] = React.useState(false);
+  const [showSuggestions, setShowSuggestions] = React.useState(false);
+
+  const suggestionsContainerRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (suggestionsContainerRef.current && !suggestionsContainerRef.current.contains(event.target as Node)) {
+        setShowSuggestions(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   const suggestions = useLiveQuery(async () => {
     if (!open) return [];
@@ -1116,10 +1129,43 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
     return sug;
   }, [suggestions, envelopes, tab]);
 
+  const filteredOptions = React.useMemo(() => {
+    const term = name.trim().toLowerCase();
+    if (!term) return options;
+    return options.filter(opt => opt.toLowerCase().includes(term));
+  }, [options, name]);
+
+  async function handleDeleteSavedEntries(opt: string) {
+    if (!confirm(`Are you sure you want to permanently delete all saved entries matching "${opt}" from this device and the cloud? This action cannot be undone.`)) {
+      return;
+    }
+    try {
+      if (tab === "expenses") {
+        const matches = await db.expenses.where("category").equals(opt).toArray();
+        for (const r of matches) {
+          await repo.deleteExpense(r.id);
+        }
+      } else if (tab === "income") {
+        const matches = await db.incomes.where("source").equals(opt).toArray();
+        for (const r of matches) {
+          await repo.deleteIncome(r.id);
+        }
+      } else if (tab === "debt") {
+        const matches = await db.debts.where("person").equals(opt).toArray();
+        for (const r of matches) {
+          await repo.deleteDebt(r.id);
+        }
+      }
+      toast.success(`Deleted all entries matching "${opt}"`);
+    } catch (err: any) {
+      toast.error(`Failed to delete entries: ${err.message || String(err)}`);
+    }
+  }
+
   function reset() {
     setName(""); setAmount(""); setDate(""); setNotes(""); setIsImpulse(false); setDebtKind("D"); setVia("");
     setAccountKind("cash"); setColor("blue"); setEmojiInput(""); setMonthlyDeposit(""); setTenure("");
-    setIsCustom(false);
+    setShowSuggestions(false);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -1184,36 +1230,46 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
           {/* Name / label field */}
           <div className="space-y-1.5">
             <Label htmlFor="entry-name" className="inline-flex items-center gap-1.5">{nameIcon} {nameLabel}</Label>
-            {(tab === "expenses" || tab === "income" || tab === "debt") && options.length > 0 ? (
-              <div className="space-y-2">
-                <select
-                  value={isCustom ? "custom" : name}
+            {tab === "expenses" || tab === "income" || tab === "debt" ? (
+              <div className="relative" ref={suggestionsContainerRef}>
+                <Input
+                  id="entry-name"
+                  value={name}
                   onChange={(e) => {
-                    const val = e.target.value;
-                    if (val === "custom") {
-                      setIsCustom(true);
-                      setName("");
-                    } else {
-                      setIsCustom(false);
-                      setName(val);
-                    }
+                    setName(e.target.value);
+                    setShowSuggestions(true);
                   }}
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                >
-                  <option value="">-- Select {nameLabel} --</option>
-                  {options.map(opt => (
-                    <option key={opt} value={opt}>{opt}</option>
-                  ))}
-                  <option value="custom">-- Custom {nameLabel} (Type Below) --</option>
-                </select>
-                {(isCustom || (name && !options.includes(name))) && (
-                  <Input 
-                    id="entry-name" 
-                    value={name} 
-                    onChange={(e) => setName(e.target.value)} 
-                    placeholder={`Type custom ${nameLabel.toLowerCase()}...`} 
-                    autoFocus 
-                  />
+                  onFocus={() => setShowSuggestions(true)}
+                  placeholder={nameLabel}
+                  autoComplete="off"
+                  autoFocus
+                />
+                {showSuggestions && filteredOptions.length > 0 && (
+                  <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-48 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-lg">
+                    {filteredOptions.map((opt) => (
+                      <div
+                        key={opt}
+                        className="group flex items-center justify-between rounded px-2.5 py-1.5 text-sm cursor-pointer hover:bg-accent hover:text-accent-foreground"
+                        onClick={() => {
+                          setName(opt);
+                          setShowSuggestions(false);
+                        }}
+                      >
+                        <span className="truncate">{opt}</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteSavedEntries(opt);
+                          }}
+                          className="opacity-0 group-hover:opacity-100 hover:text-destructive p-0.5 rounded transition-all ml-2"
+                          title={`Delete all saved entries for "${opt}"`}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             ) : (
