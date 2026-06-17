@@ -600,21 +600,62 @@ export function MonthDetail({ period }: { period: string }) {
         <TabsContent value="income">
           <SectionCard>
             {bundle.incomes.map((x) => (
-              <Row key={x.id} onDelete={() => repo.deleteIncome(x.id)}>
-                <EditableDate
-                  value={x.date}
-                  onCommit={(v) => repo.updateIncome(x.id, { date: v })}
-                  className="w-20 sm:w-28 shrink-0 border bg-background px-1.5 py-1 text-xs text-muted-foreground"
-                />
-                <EditableText className="flex-1 min-w-0" value={x.source} placeholder="Source" onCommit={(v) => repo.updateIncome(x.id, { source: v })} />
-                {x.via ? (
-                  <Link href={`/methods/${encodeURIComponent(x.via)}`} className="shrink-0">
-                    <Badge variant="secondary" className="text-[10px] hover:bg-secondary/80 transition-colors">{x.via}</Badge>
-                  </Link>
-                ) : null}
-                <EditableText className="hidden sm:block flex-1 text-muted-foreground" value={x.notes} placeholder="Notes" onCommit={(v) => repo.updateIncome(x.id, { notes: v })} />
-                <EditableAmount className="w-28" value={x.received} onCommit={(n) => repo.updateIncome(x.id, { received: n })} />
-              </Row>
+              <div key={x.id} className="flex flex-col sm:flex-row sm:items-center gap-1.5 py-2 sm:py-1 w-full border-b border-border/40 last:border-b-0">
+                {/* Line 1: Source (Name), Amount, Delete */}
+                <div className="flex items-center gap-1.5 w-full sm:flex-1 min-w-0">
+                  <EditableText className="flex-1 min-w-0 font-semibold text-sm" value={x.source} placeholder="Source" onCommit={(v) => repo.updateIncome(x.id, { source: v })} />
+                  
+                  {/* Desktop-only: Date and Notes */}
+                  <div className="hidden sm:flex items-center gap-1.5 flex-1 min-w-0">
+                    <EditableDate
+                      value={x.date}
+                      onCommit={(v) => repo.updateIncome(x.id, { date: v })}
+                      className="w-28 shrink-0 border bg-background px-1.5 py-1 text-xs text-muted-foreground"
+                    />
+                    {x.via ? (
+                      <Link href={`/methods/${encodeURIComponent(x.via)}`} className="shrink-0">
+                        <Badge variant="secondary" className="text-[10px] hover:bg-secondary/80 transition-colors">{x.via}</Badge>
+                      </Link>
+                    ) : null}
+                    <div className="flex-1 min-w-0 text-muted-foreground">
+                      <EditableText value={x.notes} placeholder="Notes" onCommit={(v) => repo.updateIncome(x.id, { notes: v })} />
+                    </div>
+                  </div>
+
+                  {/* Mobile-only: Amount and Delete button on Line 1 */}
+                  <div className="flex sm:hidden items-center gap-1.5 shrink-0">
+                    <EditableAmount className="w-20 shrink-0 font-bold" value={x.received} onCommit={(n) => repo.updateIncome(x.id, { received: n })} />
+                    <button onClick={() => repo.deleteIncome(x.id)} className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-60 hover:bg-destructive/10 hover:text-destructive hover:opacity-100" title="Delete">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Line 2 on mobile: Date, Via, Notes */}
+                <div className="flex sm:hidden items-center gap-1.5 w-full pl-0 text-muted-foreground">
+                  <EditableDate
+                    value={x.date}
+                    onCommit={(v) => repo.updateIncome(x.id, { date: v })}
+                    className="w-20 shrink-0 border bg-background px-1 py-0.5 text-[11px]"
+                  />
+                  {x.via ? (
+                    <Link href={`/methods/${encodeURIComponent(x.via)}`} className="shrink-0">
+                      <Badge variant="secondary" className="text-[9px] hover:bg-secondary/80 transition-colors">{x.via}</Badge>
+                    </Link>
+                  ) : null}
+                  <div className="flex-1 min-w-0 text-xs text-muted-foreground">
+                    <EditableText value={x.notes} placeholder="Notes" onCommit={(v) => repo.updateIncome(x.id, { notes: v })} />
+                  </div>
+                </div>
+
+                {/* Desktop-only: Amount and Delete button on the right */}
+                <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+                  <EditableAmount className="w-28 shrink-0 font-bold" value={x.received} onCommit={(n) => repo.updateIncome(x.id, { received: n })} />
+                  <button onClick={() => repo.deleteIncome(x.id)} className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-60 hover:bg-destructive/10 hover:text-destructive hover:opacity-100" title="Delete">
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
             ))}
 
             <Footer label="Total income" value={formatMain(t.income)} />
@@ -665,7 +706,7 @@ export function MonthDetail({ period }: { period: string }) {
               .map((x) => {
                 const isEditing = editingExpenseId === x.id;
                 return (
-                  <Row key={x.id} onDelete={() => repo.deleteExpense(x.id)} showDelete={!isEditing}>
+                  <div key={x.id} className="flex flex-col sm:flex-row sm:items-center gap-1.5 py-2 sm:py-1 w-full border-b border-border/40 last:border-b-0">
                     {isEditing ? (
                       <div className="flex-1 flex items-center gap-2 min-w-0">
                         {/* Emoji input with overlay */}
@@ -762,50 +803,91 @@ export function MonthDetail({ period }: { period: string }) {
                       </div>
                     ) : (
                       <>
-                        <EditableDate
-                          value={x.date}
-                          onCommit={(v) => repo.updateExpense(x.id, { date: v })}
-                          className="w-20 sm:w-28 shrink-0 border bg-background px-1.5 py-1 text-xs text-muted-foreground"
-                        />
-                        <button
-                          onClick={() => repo.updateExpense(x.id, { isImpulse: !x.isImpulse })}
-                          title="Toggle impulse 🔴"
-                          className={`shrink-0 text-base transition-opacity ${x.isImpulse ? "opacity-100" : "opacity-25 grayscale"}`}
-                        >
-                          🔴
-                        </button>
-                        {(() => {
-                          const c = x.color && colorThemes[x.color] ? colorThemes[x.color] : colorThemes.blue;
-                          return (
-                            <div className={`p-1.5 rounded-lg shrink-0 ${c.bg} ${c.text}`} title="Envelope Icon">
-                              {getAccountIcon(x.icon || "🛒")}
+                        {/* Line 1: Impulse, Icon, Name, Edit (Pencil), and on mobile Amount, Delete */}
+                        <div className="flex items-center gap-1.5 w-full sm:flex-1 min-w-0">
+                          <button
+                            onClick={() => repo.updateExpense(x.id, { isImpulse: !x.isImpulse })}
+                            title="Toggle impulse 🔴"
+                            className={`shrink-0 text-base transition-opacity ${x.isImpulse ? "opacity-100" : "opacity-25 grayscale"}`}
+                          >
+                            🔴
+                          </button>
+                          {(() => {
+                            const c = x.color && colorThemes[x.color] ? colorThemes[x.color] : colorThemes.blue;
+                            return (
+                              <div className={`p-1.5 rounded-lg shrink-0 ${c.bg} ${c.text}`} title="Envelope Icon">
+                                {getAccountIcon(x.icon || "🛒")}
+                              </div>
+                            );
+                          })()}
+                          <span className="font-semibold text-sm truncate flex-1 min-w-0">{x.category}</span>
+                          <button
+                            onClick={() => {
+                              setEditingExpenseId(x.id);
+                              setEditExpenseName(x.category);
+                              setEditExpenseColor(x.color || "blue");
+                              setEditExpenseIcon(x.icon || "🛒");
+                              setEditExpenseEmojiInput(lucideIconMap[x.icon || ""] ? "" : (x.icon || ""));
+                            }}
+                            className="shrink-0 p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                            title="Edit envelope details"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+
+                          {/* Desktop-only: Date, Via, Notes */}
+                          <div className="hidden sm:flex items-center gap-1.5 flex-1 min-w-0">
+                            <EditableDate
+                              value={x.date}
+                              onCommit={(v) => repo.updateExpense(x.id, { date: v })}
+                              className="w-28 shrink-0 border bg-background px-1.5 py-1 text-xs text-muted-foreground"
+                            />
+                            {x.via ? (
+                              <Link href={`/methods/${encodeURIComponent(x.via)}`} className="shrink-0">
+                                <Badge variant="secondary" className="text-[10px] hover:bg-secondary/80 transition-colors">{x.via}</Badge>
+                              </Link>
+                            ) : null}
+                            <div className="flex-1 min-w-0 text-muted-foreground">
+                              <EditableText value={x.notes} placeholder="Notes" onCommit={(v) => repo.updateExpense(x.id, { notes: v })} />
                             </div>
-                          );
-                        })()}
-                        <span className="font-medium text-sm truncate flex-1 min-w-0">{x.category}</span>
-                        <button
-                          onClick={() => {
-                            setEditingExpenseId(x.id);
-                            setEditExpenseName(x.category);
-                            setEditExpenseColor(x.color || "blue");
-                            setEditExpenseIcon(x.icon || "🛒");
-                            setEditExpenseEmojiInput(lucideIconMap[x.icon || ""] ? "" : (x.icon || ""));
-                          }}
-                          className="shrink-0 p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                          title="Edit envelope details"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        {x.via ? (
-                          <Link href={`/methods/${encodeURIComponent(x.via)}`} className="shrink-0">
-                            <Badge variant="secondary" className="text-[10px] hover:bg-secondary/80 transition-colors">{x.via}</Badge>
-                          </Link>
-                        ) : null}
-                        <EditableText className="hidden flex-1 text-muted-foreground sm:block" value={x.notes} placeholder="Notes" onCommit={(v) => repo.updateExpense(x.id, { notes: v })} />
-                        <EditableAmount className="w-28" value={x.spent} onCommit={(n) => repo.updateExpense(x.id, { spent: n })} />
+                          </div>
+
+                          {/* Mobile-only: Amount and Delete button on Line 1 */}
+                          <div className="flex sm:hidden items-center gap-1.5 shrink-0">
+                            <EditableAmount className="w-20 shrink-0 font-bold" value={x.spent} onCommit={(n) => repo.updateExpense(x.id, { spent: n })} />
+                            <button onClick={() => repo.deleteExpense(x.id)} className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-60 hover:bg-destructive/10 hover:text-destructive hover:opacity-100" title="Delete">
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Line 2 on mobile: Date, Via, Notes */}
+                        <div className="flex sm:hidden items-center gap-1.5 w-full pl-0 text-muted-foreground">
+                          <EditableDate
+                            value={x.date}
+                            onCommit={(v) => repo.updateExpense(x.id, { date: v })}
+                            className="w-20 shrink-0 border bg-background px-1 py-0.5 text-[11px]"
+                          />
+                          {x.via ? (
+                            <Link href={`/methods/${encodeURIComponent(x.via)}`} className="shrink-0">
+                              <Badge variant="secondary" className="text-[9px] hover:bg-secondary/80 transition-colors">{x.via}</Badge>
+                            </Link>
+                          ) : null}
+                          <div className="flex-1 min-w-0 text-xs text-muted-foreground">
+                            <EditableText value={x.notes} placeholder="Notes" onCommit={(v) => repo.updateExpense(x.id, { notes: v })} />
+                          </div>
+                        </div>
+
+                        {/* Desktop-only: Amount and Delete button on the right */}
+                        <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+                          <EditableAmount className="w-28 shrink-0 font-bold" value={x.spent} onCommit={(n) => repo.updateExpense(x.id, { spent: n })} />
+                          <button onClick={() => repo.deleteExpense(x.id)} className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-60 hover:bg-destructive/10 hover:text-destructive hover:opacity-100" title="Delete">
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
                       </>
                     )}
-                  </Row>
+                  </div>
                 );
               })}
 
