@@ -1088,10 +1088,38 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
   const [emojiInput, setEmojiInput] = React.useState("");
   const [monthlyDeposit, setMonthlyDeposit] = React.useState("");
   const [tenure, setTenure] = React.useState("");
+  const [isCustom, setIsCustom] = React.useState(false);
+
+  const suggestions = useLiveQuery(async () => {
+    if (!open) return [];
+    if (tab === "expenses") {
+      const expenses = await db.expenses.toArray();
+      const uniqueCats = Array.from(new Set(expenses.map(e => e.category).filter(Boolean)));
+      return uniqueCats.sort();
+    } else if (tab === "income") {
+      const incomes = await db.incomes.toArray();
+      const uniqueSources = Array.from(new Set(incomes.map(i => i.source).filter(Boolean)));
+      return uniqueSources.sort();
+    } else if (tab === "debt") {
+      const debts = await db.debts.toArray();
+      const uniquePersons = Array.from(new Set(debts.map(d => d.person).filter(Boolean)));
+      return uniquePersons.sort();
+    }
+    return [];
+  }, [tab, open]);
+
+  const options = React.useMemo(() => {
+    const sug = suggestions || [];
+    if (tab === "expenses") {
+      return Array.from(new Set([...(envelopes || []), ...sug])).filter(Boolean).sort();
+    }
+    return sug;
+  }, [suggestions, envelopes, tab]);
 
   function reset() {
     setName(""); setAmount(""); setDate(""); setNotes(""); setIsImpulse(false); setDebtKind("D"); setVia("");
     setAccountKind("cash"); setColor("blue"); setEmojiInput(""); setMonthlyDeposit(""); setTenure("");
+    setIsCustom(false);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -1156,25 +1184,34 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
           {/* Name / label field */}
           <div className="space-y-1.5">
             <Label htmlFor="entry-name" className="inline-flex items-center gap-1.5">{nameIcon} {nameLabel}</Label>
-            {tab === "expenses" && envelopes && envelopes.length > 0 ? (
+            {(tab === "expenses" || tab === "income" || tab === "debt") && options.length > 0 ? (
               <div className="space-y-2">
                 <select
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  value={isCustom ? "custom" : name}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === "custom") {
+                      setIsCustom(true);
+                      setName("");
+                    } else {
+                      setIsCustom(false);
+                      setName(val);
+                    }
+                  }}
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
-                  <option value="">-- Select Envelope Category --</option>
-                  {envelopes.map(env => (
-                    <option key={env} value={env}>{env}</option>
+                  <option value="">-- Select {nameLabel} --</option>
+                  {options.map(opt => (
+                    <option key={opt} value={opt}>{opt}</option>
                   ))}
-                  <option value="custom">-- Custom Category (Type Below) --</option>
+                  <option value="custom">-- Custom {nameLabel} (Type Below) --</option>
                 </select>
-                {(name === "custom" || (name && !envelopes.includes(name))) && (
+                {(isCustom || (name && !options.includes(name))) && (
                   <Input 
                     id="entry-name" 
-                    value={name === "custom" ? "" : name} 
+                    value={name} 
                     onChange={(e) => setName(e.target.value)} 
-                    placeholder="Type custom category name..." 
+                    placeholder={`Type custom ${nameLabel.toLowerCase()}...`} 
                     autoFocus 
                   />
                 )}
