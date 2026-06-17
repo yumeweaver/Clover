@@ -1141,17 +1141,17 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
     }
     try {
       if (tab === "expenses") {
-        const matches = await db.expenses.where("category").equals(opt).toArray();
+        const matches = await db.expenses.filter(r => r.category === opt).toArray();
         for (const r of matches) {
           await repo.deleteExpense(r.id);
         }
       } else if (tab === "income") {
-        const matches = await db.incomes.where("source").equals(opt).toArray();
+        const matches = await db.incomes.filter(r => r.source === opt).toArray();
         for (const r of matches) {
           await repo.deleteIncome(r.id);
         }
       } else if (tab === "debt") {
-        const matches = await db.debts.where("person").equals(opt).toArray();
+        const matches = await db.debts.filter(r => r.person === opt).toArray();
         for (const r of matches) {
           await repo.deleteDebt(r.id);
         }
