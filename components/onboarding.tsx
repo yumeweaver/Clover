@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Loader2, ArrowRight, Plus, X, Database, Cloud, Mail, Lock, UserPlus, UserCheck, Upload, FileJson } from "lucide-react";
+import { Loader2, ArrowRight, Plus, X, Database, Cloud, Lock, User, UserPlus, UserCheck, Upload, FileJson } from "lucide-react";
 import { CURRENCY_CODES, CURRENCIES } from "@/hooks/use-currency";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { toast } from "sonner";
@@ -39,7 +39,7 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
   const [envBudget, setEnvBudget] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   
-  const [authMode, setAuthMode] = React.useState<"login" | "signup" | "reset">("login");
+  const [authMode, setAuthMode] = React.useState<"login" | "signup">("login");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [authLoading, setAuthLoading] = React.useState(false);
@@ -64,10 +64,10 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
         const { data, error } = await supabase.auth.signUp({ email: finalEmail, password });
         if (error) throw error;
         if (data?.user?.identities?.length === 0) {
-          throw new Error("This username or email is already registered. Please log in instead.");
+          throw new Error("This username is already registered. Please log in instead.");
         }
         if (!data.session) {
-          toast.success("Sign up successful! Please check your inbox to confirm your email, then log in.");
+          toast.success("Sign up successful! Please confirm your account if required, then log in.");
           setAuthMode("login");
           setStep("cloud_login");
         } else {
@@ -75,13 +75,6 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
           // New user sign up means they proceed to profile setup
           setStep('profile_setup');
         }
-      } else if (authMode === "reset") {
-        const { error } = await supabase.auth.resetPasswordForEmail(finalEmail, {
-          redirectTo: window.location.origin + "/settings",
-        });
-        if (error) throw error;
-        toast.success("A reset link will be sent if the account exists.");
-        setAuthMode("login");
       }
     } catch (err: any) {
       toast.error(err.message || "Authentication failed");
@@ -332,44 +325,25 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
             {(step === 'cloud_signup' || step === 'cloud_login') && (
               <div className="space-y-4 animate-in fade-in slide-in-from-right-4">
                 <form onSubmit={handleAuth} className="space-y-4">
-                  {authMode === "reset" && (
-                    <div className="text-center space-y-1 py-2">
-                      <h3 className="text-sm font-semibold">Reset Password</h3>
-                      <p className="text-xs text-muted-foreground">Enter your email and we'll send you a reset link.</p>
-                    </div>
-                  )}
                   <div className="space-y-1.5">
-                    <Label htmlFor="email" className="text-sm">Username or Email</Label>
+                    <Label htmlFor="email" className="text-sm">Username</Label>
                     <div className="relative">
-                      <Mail className="absolute left-3 top-2.5 h-5 w-5 text-muted-foreground" />
-                      <Input id="email" type="text" required value={email} onChange={e => setEmail(e.target.value)} className="pl-10 h-11" placeholder="username or you@example.com" autoFocus />
+                      <User className="absolute left-3 top-2.5 h-5 w-5 text-muted-foreground" />
+                      <Input id="email" type="text" required value={email} onChange={e => setEmail(e.target.value)} className="pl-10 h-11" placeholder="e.g. username" autoFocus />
                     </div>
                   </div>
-                  {authMode !== "reset" && (
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between items-center">
-                        <Label htmlFor="password" className="text-sm">Password</Label>
-                        {authMode === "login" && (
-                          <button type="button" onClick={() => setAuthMode("reset")} className="text-xs text-primary hover:underline">
-                            Forgot password?
-                          </button>
-                        )}
-                      </div>
-                      <div className="relative">
-                        <Lock className="absolute left-3 top-2.5 h-5 w-5 text-muted-foreground" />
-                        <Input id="password" type="password" required value={password} onChange={e => setPassword(e.target.value)} className="pl-10 h-11" placeholder="••••••••" />
-                      </div>
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between items-center">
+                      <Label htmlFor="password" className="text-sm">Password</Label>
                     </div>
-                  )}
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-2.5 h-5 w-5 text-muted-foreground" />
+                      <Input id="password" type="password" required value={password} onChange={e => setPassword(e.target.value)} className="pl-10 h-11" placeholder="••••••••" />
+                    </div>
+                  </div>
                   <Button type="submit" className="w-full h-11 text-base mt-2" disabled={authLoading}>
-                    {authLoading ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Please wait...</> : (authMode === "login" ? "Log In" : authMode === "signup" ? "Sign Up" : "Send Reset Link")}
+                    {authLoading ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Please wait...</> : (authMode === "login" ? "Log In" : "Sign Up")}
                   </Button>
-                  
-                  {authMode === "reset" && (
-                    <Button type="button" variant="ghost" className="w-full text-sm" onClick={() => setAuthMode("login")}>
-                      Back to Login
-                    </Button>
-                  )}
                 </form>
               </div>
             )}

@@ -18,7 +18,6 @@ import {
   RefreshCw,
   AlertCircle,
   CheckCircle2,
-  Mail,
   Lock,
   Loader2,
 } from "lucide-react";
@@ -43,11 +42,11 @@ export function SettingsView() {
   
   // Auth state
   const [session, setSession] = React.useState<Session | null>(null);
-  const [authMode, setAuthMode] = React.useState<"login" | "signup" | "reset">("login");
+  const [authMode, setAuthMode] = React.useState<"login" | "signup">("login");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
-  const [deleteEmailConfirm, setDeleteEmailConfirm] = React.useState("");
+  const [deleteUsernameConfirm, setDeleteUsernameConfirm] = React.useState("");
   const [showPasswordChange, setShowPasswordChange] = React.useState(false);
   const [showAccountDelete, setShowAccountDelete] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
@@ -86,6 +85,7 @@ export function SettingsView() {
     }
   }, []);
 
+  const loginUsername = session?.user?.email?.split("@")[0] || "";
   const months = useLiveQuery(() => listMonths(), [], undefined);
   const userName = useLiveQuery(() => getMeta<string>("userName", ""), [], "");
   const mainCurrency = useLiveQuery(() => getMeta<string>("mainCurrency", "BDT"), [], "BDT");
@@ -107,21 +107,14 @@ export function SettingsView() {
         const { data, error } = await supabase.auth.signUp({ email: finalEmail, password });
         if (error) throw error;
         if (data?.user?.identities?.length === 0) {
-          throw new Error("This username or email is already registered. Please log in instead.");
+          throw new Error("This username is already registered. Please log in instead.");
         }
         if (!data.session) {
-          toast.success("Sign up successful! Please check your inbox to confirm your email, then log in.");
+          toast.success("Sign up successful! Please confirm your account if required, then log in.");
           setAuthMode("login");
         } else {
           toast.success("Sign up successful!");
         }
-      } else if (authMode === "reset") {
-        const { error } = await supabase.auth.resetPasswordForEmail(finalEmail, {
-          redirectTo: window.location.origin + "/settings",
-        });
-        if (error) throw error;
-        toast.success("Password reset email sent! Check your inbox.");
-        setAuthMode("login");
       }
     } catch (err: any) {
       toast.error(err.message || "Authentication failed");
@@ -167,8 +160,8 @@ export function SettingsView() {
 
   async function handleDeleteAccount() {
     if (!supabase || !session) return;
-    if (deleteEmailConfirm !== session.user.email) {
-      toast.error("Email confirmation does not match.");
+    if (deleteUsernameConfirm !== loginUsername) {
+      toast.error("Username confirmation does not match.");
       return;
     }
     if (!confirm("Are you sure you want to permanently delete your account and ALL your data? This action CANNOT be undone!")) return;
@@ -494,23 +487,16 @@ export function SettingsView() {
                 </button>
               </div>
 
-              {authMode === "reset" && (
-                <div className="text-center space-y-1 py-2">
-                  <h3 className="text-sm font-semibold">Reset Password</h3>
-                  <p className="text-xs text-muted-foreground">Enter your email and we'll send you a reset link.</p>
-                </div>
-              )}
-
               <form onSubmit={handleAuth} className="space-y-3">
                 <div className="space-y-1">
-                  <label htmlFor="email" className="text-xs font-medium text-muted-foreground">Username or Email</label>
+                  <label htmlFor="email" className="text-xs font-medium text-muted-foreground">Username</label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <User className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                     <input
                       id="email"
                       type="text"
                       required
-                      placeholder="username or you@example.com"
+                      placeholder="username"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-background focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
@@ -518,33 +504,26 @@ export function SettingsView() {
                   </div>
                 </div>
 
-                {authMode !== "reset" && (
-                  <div className="space-y-1">
-                    <div className="flex justify-between items-center">
-                      <label htmlFor="password" className="text-xs font-medium text-muted-foreground">Password</label>
-                      {authMode === "login" && (
-                        <button type="button" onClick={() => setAuthMode("reset")} className="text-xs text-primary hover:underline">
-                          Forgot password?
-                        </button>
-                      )}
-                    </div>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                      <input
-                        id="password"
-                        type="password"
-                        required
-                        placeholder="••••••••"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-background focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
-                      />
-                    </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between items-center">
+                    <label htmlFor="password" className="text-xs font-medium text-muted-foreground">Password</label>
                   </div>
-                )}
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <input
+                      id="password"
+                      type="password"
+                      required
+                      placeholder="••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-background focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                    />
+                  </div>
+                </div>
                 <Button type="submit" className="w-full text-xs" disabled={loading}>
                   {loading && <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />}
-                  {authMode === "login" ? "Log In" : authMode === "signup" ? "Sign Up" : "Send Reset Link"}
+                  {authMode === "login" ? "Log In" : "Sign Up"}
                 </Button>
               </form>
             </div>
@@ -607,12 +586,12 @@ export function SettingsView() {
                 ) : (
                   <div className="space-y-3">
                     <div className="space-y-2">
-                      <Label className="text-xs text-destructive">To delete, type your email: <span className="font-bold">{session.user.email}</span></Label>
+                      <Label className="text-xs text-destructive">To delete, type your username: <span className="font-bold">{loginUsername}</span></Label>
                       <Input 
-                        type="email" 
-                        placeholder={session.user.email} 
-                        value={deleteEmailConfirm} 
-                        onChange={e => setDeleteEmailConfirm(e.target.value)} 
+                        type="text" 
+                        placeholder={loginUsername} 
+                        value={deleteUsernameConfirm} 
+                        onChange={e => setDeleteUsernameConfirm(e.target.value)} 
                         className="max-w-xs h-9 text-sm border-destructive/20 focus-visible:ring-destructive/20 bg-background"
                       />
                     </div>
@@ -622,7 +601,7 @@ export function SettingsView() {
                         size="sm" 
                         variant="destructive" 
                         onClick={handleDeleteAccount} 
-                        disabled={loading || deleteEmailConfirm !== session.user.email}
+                        disabled={loading || deleteUsernameConfirm !== loginUsername}
                       >
                         <Trash2 className="h-3.5 w-3.5 mr-2" /> Confirm Delete
                       </Button>
