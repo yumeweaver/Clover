@@ -166,18 +166,23 @@ export function SettingsView() {
     
     setLoading(true);
     try {
+      // Set pending toast before starting destructive operations so it is preserved if the page reloads
+      sessionStorage.setItem("clover-pending-toast", "Account deleted successfully.");
+
       const { error } = await supabase.rpc("delete_user");
       if (error) {
+        sessionStorage.removeItem("clover-pending-toast");
         if (error.code === "PGRST202" || error.message.includes("Could not find the function")) {
           throw new Error("You must create the 'delete_user' RPC function in your Supabase SQL editor first.");
         }
         throw error;
       }
       await wipeAllData();
-      toast.success("Account deleted successfully.");
+      await supabase.auth.signOut();
       setSession(null);
       router.push("/");
     } catch (err: any) {
+      sessionStorage.removeItem("clover-pending-toast");
       toast.error("Failed to delete account", { description: err.message || String(err) });
     } finally {
       setLoading(false);
@@ -226,14 +231,16 @@ export function SettingsView() {
 
     if (!confirm(confirmMsg)) return;
     try {
+      const msg = isCloudConnected ? "All local and cloud data cleared. Logged out." : "All local data cleared";
+      sessionStorage.setItem("clover-pending-toast", msg);
       await wipeAllData();
       if (isCloudConnected) {
         await supabase?.auth.signOut();
         setSession(null);
       }
-      toast.success(isCloudConnected ? "All local and cloud data cleared. Logged out." : "All local data cleared");
       router.push("/");
     } catch (err: any) {
+      sessionStorage.removeItem("clover-pending-toast");
       toast.error("Wipe failed", { description: err.message || JSON.stringify(err) || String(err) });
     }
   }

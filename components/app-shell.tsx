@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { toast } from "sonner";
 import { useLiveQuery } from "dexie-react-hooks";
 import { listMonths } from "@/lib/repo";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
@@ -79,6 +80,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored === "true") setCollapsed(true);
     } catch {}
+
+    // Check for any pending toasts across reload/redirects
+    try {
+      const pending = sessionStorage.getItem("clover-pending-toast");
+      if (pending) {
+        toast.success(pending);
+        sessionStorage.removeItem("clover-pending-toast");
+      }
+    } catch {}
+
     setMounted(true);
   }, []);
 
