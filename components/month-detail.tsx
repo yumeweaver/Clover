@@ -295,6 +295,7 @@ export function MonthDetail({ period }: { period: string }) {
           const oy = cy - vh / 2;
           setDialogOrigin(`calc(50% + ${Math.round(ox)}px) calc(50% + ${Math.round(oy)}px)`);
         }
+        setAddDialogOpen(true);
       }, 50);
       return () => clearTimeout(timer);
     }
