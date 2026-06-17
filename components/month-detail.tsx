@@ -812,14 +812,6 @@ export function MonthDetail({ period }: { period: string }) {
                           >
                             🔴
                           </button>
-                          {(() => {
-                            const c = x.color && colorThemes[x.color] ? colorThemes[x.color] : colorThemes.blue;
-                            return (
-                              <div className={`p-1.5 rounded-lg shrink-0 ${c.bg} ${c.text}`} title="Envelope Icon">
-                                {getAccountIcon(x.icon || "🛒")}
-                              </div>
-                            );
-                          })()}
                           <span className="font-semibold text-sm truncate flex-1 min-w-0">{x.category}</span>
                           <button
                             onClick={() => {
