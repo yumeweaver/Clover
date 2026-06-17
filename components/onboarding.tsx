@@ -51,8 +51,9 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
     if (!supabase) return;
     setAuthLoading(true);
     try {
+      const finalEmail = email.includes("@") ? email : `${email}@clover.local`;
       if (authMode === "login") {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({ email: finalEmail, password });
         if (error) throw error;
         toast.success("Logged in successfully!");
         // Old user login means they sync their data and finish onboarding
@@ -60,10 +61,10 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
         triggerSync().catch(() => {});
         onComplete();
       } else if (authMode === "signup") {
-        const { data, error } = await supabase.auth.signUp({ email, password });
+        const { data, error } = await supabase.auth.signUp({ email: finalEmail, password });
         if (error) throw error;
         if (data?.user?.identities?.length === 0) {
-          throw new Error("This email is already registered. Please log in instead.");
+          throw new Error("This username or email is already registered. Please log in instead.");
         }
         if (!data.session) {
           toast.success("Sign up successful! Please check your inbox to confirm your email, then log in.");
@@ -71,10 +72,11 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
           setStep("cloud_login");
         } else {
           toast.success("Sign up successful!");
+          // New user sign up means they proceed to profile setup
           setStep('profile_setup');
         }
       } else if (authMode === "reset") {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        const { error } = await supabase.auth.resetPasswordForEmail(finalEmail, {
           redirectTo: window.location.origin + "/settings",
         });
         if (error) throw error;
@@ -337,10 +339,10 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
                     </div>
                   )}
                   <div className="space-y-1.5">
-                    <Label htmlFor="email" className="text-sm">Email</Label>
+                    <Label htmlFor="email" className="text-sm">Username or Email</Label>
                     <div className="relative">
                       <Mail className="absolute left-3 top-2.5 h-5 w-5 text-muted-foreground" />
-                      <Input id="email" type="email" required value={email} onChange={e => setEmail(e.target.value)} className="pl-10 h-11" placeholder="you@example.com" autoFocus />
+                      <Input id="email" type="text" required value={email} onChange={e => setEmail(e.target.value)} className="pl-10 h-11" placeholder="username or you@example.com" autoFocus />
                     </div>
                   </div>
                   {authMode !== "reset" && (

@@ -98,16 +98,25 @@ export function SettingsView() {
     setLoading(true);
     
     try {
+      const finalEmail = email.includes("@") ? email : `${email}@clover.local`;
       if (authMode === "login") {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({ email: finalEmail, password });
         if (error) throw error;
         toast.success("Logged in successfully!");
       } else if (authMode === "signup") {
-        const { error } = await supabase.auth.signUp({ email, password });
+        const { data, error } = await supabase.auth.signUp({ email: finalEmail, password });
         if (error) throw error;
-        toast.success("Sign up successful! Please check your email for confirmation.");
+        if (data?.user?.identities?.length === 0) {
+          throw new Error("This username or email is already registered. Please log in instead.");
+        }
+        if (!data.session) {
+          toast.success("Sign up successful! Please check your inbox to confirm your email, then log in.");
+          setAuthMode("login");
+        } else {
+          toast.success("Sign up successful!");
+        }
       } else if (authMode === "reset") {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        const { error } = await supabase.auth.resetPasswordForEmail(finalEmail, {
           redirectTo: window.location.origin + "/settings",
         });
         if (error) throw error;
@@ -494,14 +503,14 @@ export function SettingsView() {
 
               <form onSubmit={handleAuth} className="space-y-3">
                 <div className="space-y-1">
-                  <label htmlFor="email" className="text-xs font-medium text-muted-foreground">Email</label>
+                  <label htmlFor="email" className="text-xs font-medium text-muted-foreground">Username or Email</label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                     <input
                       id="email"
-                      type="email"
+                      type="text"
                       required
-                      placeholder="you@example.com"
+                      placeholder="username or you@example.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-background focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
