@@ -604,9 +604,9 @@ export function MonthDetail({ period }: { period: string }) {
                 <EditableDate
                   value={x.date}
                   onCommit={(v) => repo.updateIncome(x.id, { date: v })}
-                  className="w-[110px] shrink-0 border bg-background px-1.5 py-1 text-xs text-muted-foreground"
+                  className="w-20 sm:w-28 shrink-0 border bg-background px-1.5 py-1 text-xs text-muted-foreground"
                 />
-                <EditableText className="flex-1" value={x.source} placeholder="Source" onCommit={(v) => repo.updateIncome(x.id, { source: v })} />
+                <EditableText className="flex-1 min-w-0" value={x.source} placeholder="Source" onCommit={(v) => repo.updateIncome(x.id, { source: v })} />
                 {x.via ? (
                   <Link href={`/methods/${encodeURIComponent(x.via)}`} className="shrink-0">
                     <Badge variant="secondary" className="text-[10px] hover:bg-secondary/80 transition-colors">{x.via}</Badge>
@@ -765,7 +765,7 @@ export function MonthDetail({ period }: { period: string }) {
                         <EditableDate
                           value={x.date}
                           onCommit={(v) => repo.updateExpense(x.id, { date: v })}
-                          className="w-[110px] shrink-0 border bg-background px-1.5 py-1 text-xs text-muted-foreground"
+                          className="w-20 sm:w-28 shrink-0 border bg-background px-1.5 py-1 text-xs text-muted-foreground"
                         />
                         <button
                           onClick={() => repo.updateExpense(x.id, { isImpulse: !x.isImpulse })}
@@ -782,7 +782,7 @@ export function MonthDetail({ period }: { period: string }) {
                             </div>
                           );
                         })()}
-                        <span className="font-medium text-sm truncate">{x.category}</span>
+                        <span className="font-medium text-sm truncate flex-1 min-w-0">{x.category}</span>
                         <button
                           onClick={() => {
                             setEditingExpenseId(x.id);
