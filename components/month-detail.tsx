@@ -974,17 +974,87 @@ export function MonthDetail({ period }: { period: string }) {
           {bundle.goals.length > 0 && (
             <SectionCard>
               {bundle.goals.map((g) => (
-                <Row key={g.id} onDelete={() => repo.deleteGoal(g.id)}>
-                  <input
-                    type="checkbox"
-                    checked={g.checked}
-                    onChange={(e) => repo.updateGoal(g.id, { checked: e.target.checked })}
-                    className="h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
-                  />
-                  <EditableText className="flex-1" value={g.goal} placeholder="Target" onCommit={(v) => repo.updateGoal(g.id, { goal: v })} />
-                  <EditableText className="w-24 text-muted-foreground" value={g.deadline} placeholder="Deadline" onCommit={(v) => repo.updateGoal(g.id, { deadline: v })} />
-                  <EditableAmount className="w-24" value={g.target} onCommit={(n) => repo.updateGoal(g.id, { target: n })} />
-                </Row>
+                <div key={g.id} className="py-2.5 space-y-1.5 w-full">
+                  {/* Line 1: Checkbox, Name, Amount, Delete */}
+                  <div className="flex items-center gap-1.5 w-full">
+                    <input
+                      type="checkbox"
+                      checked={g.checked}
+                      onChange={(e) => repo.updateGoal(g.id, { checked: e.target.checked })}
+                      className="h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <EditableText
+                        className={g.checked ? "line-through text-muted-foreground" : ""}
+                        value={g.goal}
+                        placeholder="Target name"
+                        onCommit={(v) => repo.updateGoal(g.id, { goal: v })}
+                      />
+                    </div>
+                    <EditableAmount
+                      className="w-24 shrink-0 font-semibold"
+                      value={g.target}
+                      onCommit={(n) => repo.updateGoal(g.id, { target: n })}
+                    />
+                    <button
+                      onClick={() => repo.deleteGoal(g.id)}
+                      className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-60 hover:bg-destructive/10 hover:text-destructive hover:opacity-100"
+                      title="Delete"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  {/* Line 2: Deadline date, savings discrepancy, remaining days */}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground pl-[22px]">
+                    <div className="flex items-center gap-1">
+                      <Clock className="h-3 w-3 shrink-0" />
+                      <EditableDate
+                        className="w-[110px] shrink-0 border bg-background px-1.5 py-0.5 text-[11px]"
+                        value={g.deadline || null}
+                        onCommit={(v) => repo.updateGoal(g.id, { deadline: v || "" })}
+                      />
+                    </div>
+
+                    {g.target > 0 && (
+                      (() => {
+                        const needed = Math.max(0, g.target - t.balance);
+                        if (needed > 0) {
+                          return (
+                            <span className="text-[hsl(var(--warning))] font-medium">
+                              Need to save {formatMain(needed)} more
+                            </span>
+                          );
+                        } else {
+                          return (
+                            <span className="text-[hsl(var(--success))] font-medium flex items-center gap-1">
+                              🎉 Reached!
+                            </span>
+                          );
+                        }
+                      })()
+                    )}
+
+                    {(() => {
+                      if (!g.deadline) return null;
+                      const today = new Date();
+                      today.setHours(0, 0, 0, 0);
+                      const deadlineDate = new Date(g.deadline);
+                      if (isNaN(deadlineDate.getTime())) return null;
+                      deadlineDate.setHours(0, 0, 0, 0);
+                      const diffTime = deadlineDate.getTime() - today.getTime();
+                      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                      
+                      if (diffDays > 0) {
+                        return <span className="bg-muted px-1.5 py-0.5 rounded text-[10px]">{diffDays} days left</span>;
+                      } else if (diffDays === 0) {
+                        return <span className="bg-[hsl(var(--warning))]/10 text-[hsl(var(--warning))] px-1.5 py-0.5 rounded text-[10px] font-medium">Deadline today!</span>;
+                      } else {
+                        return <span className="bg-destructive/10 text-destructive px-1.5 py-0.5 rounded text-[10px] font-medium">{Math.abs(diffDays)} days overdue</span>;
+                      }
+                    })()}
+                  </div>
+                </div>
               ))}
             </SectionCard>
           )}
@@ -1394,7 +1464,11 @@ function AddEntryDialog({ open, onOpenChange, tab, monthId, origin, envelopes }:
               {tab === "goals" ? <Clock className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
               {tab === "goals" ? "Deadline" : tab === "debt" ? "Description" : "Notes"}
             </Label>
-            <Input id="entry-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={tab === "goals" ? "e.g. Dec 2026" : "Optional"} />
+            {tab === "goals" ? (
+              <Input id="entry-notes" type="date" min="2000-01-01" max="2100-12-31" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            ) : (
+              <Input id="entry-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />
+            )}
           </div>
 
           {/* Impulse toggle — expenses only */}
