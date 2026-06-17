@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 /** PWA manifest. Next serves this at /manifest.webmanifest. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Clover - Finance",
+    name: "Clover",
     short_name: "Clover",
     description: "Personal monthly finance tracker. Offline-first.",
     start_url: "/",
