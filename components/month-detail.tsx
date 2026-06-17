@@ -612,7 +612,7 @@ export function MonthDetail({ period }: { period: string }) {
                     <Badge variant="secondary" className="text-[10px] hover:bg-secondary/80 transition-colors">{x.via}</Badge>
                   </Link>
                 ) : null}
-                <EditableText className="flex-1 text-muted-foreground" value={x.notes} placeholder="Notes" onCommit={(v) => repo.updateIncome(x.id, { notes: v })} />
+                <EditableText className="hidden sm:block flex-1 text-muted-foreground" value={x.notes} placeholder="Notes" onCommit={(v) => repo.updateIncome(x.id, { notes: v })} />
                 <EditableAmount className="w-28" value={x.received} onCommit={(n) => repo.updateIncome(x.id, { received: n })} />
               </Row>
             ))}
