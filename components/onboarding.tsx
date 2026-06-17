@@ -229,10 +229,9 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
                   <Database className="h-6 w-6 text-muted-foreground mb-3" />
                   <h4 className="font-semibold text-sm">Local Only</h4>
                   <ul className="text-xs text-muted-foreground mt-2 space-y-1 list-disc pl-3">
-                    <li>Full privacy</li>
                     <li>No account needed</li>
                     <li>Data stays on device</li>
-                    <li className="text-destructive/90 mt-2 list-none font-medium text-[10px]">⚠️ Lost if browser data is cleared</li>
+                    <li className="text-destructive font-semibold mt-2">Lost if browser data is cleared</li>
                   </ul>
                 </div>
                 <div 
