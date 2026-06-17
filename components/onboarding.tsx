@@ -62,12 +62,17 @@ export function Onboarding({ onComplete }: { onComplete: () => void }) {
       } else if (authMode === "signup") {
         const { data, error } = await supabase.auth.signUp({ email, password });
         if (error) throw error;
-        if (data?.user?.identities?.length === 0 || !data.session) {
-          throw new Error("This email is already registered or requires email confirmation. Please log in or check your inbox.");
+        if (data?.user?.identities?.length === 0) {
+          throw new Error("This email is already registered. Please log in instead.");
         }
-        toast.success("Sign up successful!");
-        // New user sign up means they proceed to profile setup
-        setStep('profile_setup');
+        if (!data.session) {
+          toast.success("Sign up successful! Please check your inbox to confirm your email, then log in.");
+          setAuthMode("login");
+          setStep("cloud_login");
+        } else {
+          toast.success("Sign up successful!");
+          setStep('profile_setup');
+        }
       } else if (authMode === "reset") {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: window.location.origin + "/settings",
